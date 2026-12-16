@@ -20,7 +20,7 @@ const OUT = join(ROOT, "dist", "ext");
 
 const STATIC_ASSETS = ["manifest.json", "popup.html", "popup.css"];
 
-async function main(): Promise<void> {
+async function main() {
   await mkdir(OUT, { recursive: true });
 
   for (const asset of STATIC_ASSETS) {
@@ -55,7 +55,7 @@ async function main(): Promise<void> {
   // Validate the manifest is parseable JSON with the MV3 shape.
   const manifest = JSON.parse(
     await readFile(join(OUT, "manifest.json"), "utf8"),
-  ) as Record<string, unknown>;
+  );
   if (manifest["manifest_version"] !== 3) {
     throw new Error("build:ext: manifest.json is not manifest_version 3");
   }

@@ -11,7 +11,10 @@
 import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
-import type { Subscription } from "../core/index.js";
+import { render } from "preact";
+import { useEffect, useState } from "preact/hooks";
+
+import { resolveCancelPath, type Subscription } from "../core/index.js";
 import { DexieLedgerStore } from "../store/dexie.js";
 import { attachBillingPage } from "./site.js";
 import { popupView, type PopupView } from "./popup.js";
@@ -141,6 +144,9 @@ export function Popup(props: { deps: PopupDeps }): preact.JSX.Element {
               <span class="countdown">{row.countdown}</span>
               <span class="price">
                 {row.sub.price.toFixed(2)} {row.sub.currency}/{row.sub.cycle}
+              </span>
+              <span class="cancel-path">
+                {resolveCancelPath(row.sub).steps.join(" → ")}
               </span>
             </li>
           ))}

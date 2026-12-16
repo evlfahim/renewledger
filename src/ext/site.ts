@@ -41,12 +41,14 @@ export function siteDomain(url: string): string | null {
   // Strip a leading `www.` so `www.netflix.com` and `netflix.com` agree.
   if (labels.length > 2 && labels[0] === "www") labels.shift();
   if (labels.length <= 2) return labels.join(".");
-  // Check the last three labels against the local public-suffix table. The
+  // Check the last two labels against the local public-suffix table. The
   // registrable domain is the suffix plus one more label — but only when the
   // host has that label to give (a bare `example.co.uk` host has none, so it
-  // stays as-is).
-  const lastThree = labels.slice(-3).join(".");
-  const suffixLen = MULTI_LABEL_SUFFIXES.has(lastThree) ? 3 : 2;
+  // stays as-is). When the suffix is not in the table it is a single-label
+  // TLD (`com`, `org`, ...), so the suffix is one label and the registrable
+  // domain is the last two (`billing.hulu.com` -> `hulu.com`).
+  const lastTwo = labels.slice(-2).join(".");
+  const suffixLen = MULTI_LABEL_SUFFIXES.has(lastTwo) ? 2 : 1;
   if (labels.length <= suffixLen) return labels.join(".");
   return labels.slice(-(suffixLen + 1)).join(".");
 }

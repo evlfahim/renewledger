@@ -76,7 +76,10 @@ export function popupView(
       effectiveThreshold(sub, DEFAULT_THRESHOLD_DAYS),
     );
     if (days === null) continue;
-    if (days > withinDays) continue;
+    // The window counts forward from today; a subscription already inside its
+    // reminder window (negative days) always counts as due, even when the
+    // popup was opened with a zero-day window.
+    if (days > withinDays && days > 0) continue;
     rows.push({
       sub,
       daysUntilDecision: days,
