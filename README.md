@@ -79,15 +79,3 @@ UTC calendar dates, an injected `Clock`:
 - `RateTable` + `convert` / `toBase` / `fromBase` — multi-currency
   normalization from a local, overridable rate table.
 
-## Status
-
-Step 1: repo scaffold, TypeScript strict config, vitest, tsup, eslint,
-`src/core` + `src/ui` boundary, and a smoke test proving the injected-clock
-pattern. Step 2: the Subscription schema with hand-rolled validators,
-schema version and migration scaffolding — tested with valid and invalid
-fixtures. Step 3: the date/money core — cycle expansion, next-renewal
-projection from a fixed anchor, trial end, monthly/yearly cost and currency
-normalization from a local rate table, tested with an injected clock and 6
-fixtures covering leap months, annual Feb-29 edges and weekly year rollover.
-The lifecycle state machine, capture parser, cancel actions, persistence
-adapters, UI and CLI follow in later steps.
