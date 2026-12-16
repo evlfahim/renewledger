@@ -44,7 +44,7 @@ Ship `@renewledger/core` as a DOM-free ESM package containing the schema, date/m
 - [x] 9. Enforce the core/UI boundary: core imports no DOM or browser globals; add an eslint rule and a test that bundles `src/core` with tsup and asserts the ESM output — `npm run verify`
 - [x] 10. Build the ledger UI: list sorted by next decision, live countdowns, a 'needs a decision' banner, a monthly/yearly burn strip, and a detail pane showing the cancel path
 - [x] 11. Build the capture UI: paste or drop an email → parsed draft with highlighted fields → edit → save, showing confidence and missing fields inline
-- [ ] 12. Build the cancel UI: one-click mailto, copy nudge, 'cancel at period end' toggle with undo, and a per-subscription reminder threshold
+- [x] 12. Build the cancel UI: one-click mailto, copy nudge, 'cancel at period end' toggle with undo, and a per-subscription reminder threshold
 - [ ] 13. Add the `renewctl` CLI: add, list, due, capture <file>, cancel-draft, export/import — verify with a scripted end-to-end run against a temp ledger file
 - [ ] 14. Scaffold the MV3 extension reusing core: popup listing subs due within N days on the current site plus a 'capture this billing page' action — verify `npm run build:ext` emits a loadable `dist/ext`
 - [ ] 15. Harden: full suite, typecheck and lint green, remove scratch files, add a seed-demo-data command, and make `npm run verify` run everything
