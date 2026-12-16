@@ -18,6 +18,7 @@ import {
   toStored,
   type LedgerStore,
 } from "./store.js";
+import type { PendingDraft } from "../ext/drafts.js";
 import type { StoredSubscription } from "../core/index.js";
 
 /** A raw row as it sits in IndexedDB. */
@@ -30,13 +31,19 @@ interface Row {
  * The Dexie database. Version 1 of the *database* (not the schema version):
  * the record envelope carries its own schema version, so record-shape
  * migrations run through `migrateRecord` rather than Dexie upgrades.
+ *
+ * The `drafts` table (added in database version 2) holds the extension's
+ * pending capture drafts: subscriptions in waiting, captured from a billing
+ * page or an email, awaiting confirmation.
  */
 export class LedgerDatabase extends Dexie {
   subs!: Table<Row, string>;
+  drafts!: Table<PendingDraft, string>;
 
   constructor(name = "renewledger") {
     super(name);
     this.version(1).stores({ subs: "id" });
+    this.version(2).stores({ drafts: "id" });
   }
 }
 
@@ -108,5 +115,36 @@ export class DexieLedgerStore implements LedgerStore {
 
   async count(): Promise<number> {
     return this.#db.subs.count();
+  }
+
+  // --- pending capture drafts (extension) ---------------------------------
+
+  /** All pending capture drafts, sorted by id. */
+  async listDrafts(): Promise<PendingDraft[]> {
+    const drafts = await this.#db.drafts.toArray();
+    return drafts.sort((a, b) => a.id.localeCompare(b.id));
+  }
+
+  /** One pending draft by id, or `undefined` when absent. */
+  async getDraft(id: string): Promise<PendingDraft | undefined> {
+    return this.#db.drafts.get(id);
+  }
+
+  /** Insert or replace a pending draft. */
+  async putDraft(draft: PendingDraft): Promise<void> {
+    await this.#db.drafts.put(draft);
+  }
+
+  /** Delete a pending draft by id. Resolves `true` when one was removed. */
+  async removeDraft(id: string): Promise<boolean> {
+    const existing = await this.#db.drafts.get(id);
+    if (existing === undefined) return false;
+    await this.#db.drafts.delete(id);
+    return true;
+  }
+
+  /** Remove every pending draft. */
+  async clearDrafts(): Promise<void> {
+    await this.#db.drafts.clear();
   }
 }

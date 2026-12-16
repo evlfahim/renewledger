@@ -13,6 +13,7 @@ import { useEffect, useState } from "preact/hooks";
 
 import { resolveCancelPath, type Subscription } from "../core/index.js";
 import { DexieLedgerStore } from "../store/dexie.js";
+import { CAPTURE_MESSAGE, type CaptureResponse } from "./background.js";
 import { attachBillingPage } from "./site.js";
 import { popupView, type PopupView } from "./popup.js";
 
@@ -29,6 +30,13 @@ interface TabLike {
 export interface PopupChrome {
   tabs: {
     query(q: Record<string, unknown>): Promise<TabLike[]>;
+  };
+  /**
+   * The messaging API used to send the capture action to the background
+   * service worker (step 16). Optional so a popup-only fake can omit it.
+   */
+  runtime?: {
+    sendMessage(msg: unknown): Promise<unknown>;
   };
 }
 
@@ -50,6 +58,23 @@ function globalChrome(): PopupChrome | undefined {
 export async function activeTabUrl(chrome: PopupChrome): Promise<string | null> {
   const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
   return tabs[0]?.url ?? null;
+}
+
+/**
+ * Send the current tab URL to the background service worker as a capture
+ * message (step 16). Returns the worker's reply; `null` when the popup runs
+ * without a messaging API (e.g. a popup-only test fake).
+ */
+export async function sendCaptureMessage(
+  chrome: PopupChrome,
+  url: string,
+): Promise<CaptureResponse | null> {
+  if (chrome.runtime === undefined) return null;
+  const resp = (await chrome.runtime.sendMessage({
+    type: CAPTURE_MESSAGE,
+    url,
+  })) as CaptureResponse | undefined;
+  return resp ?? { ok: false, error: "no reply from the background worker" };
 }
 
 /** The popup component. */
@@ -87,19 +112,35 @@ export function Popup(props: { deps: PopupDeps }): preact.JSX.Element {
     };
   }, []);
 
-  /** The "capture this billing page" action. */
+  /** The "capture this billing page" action: send the tab URL to the worker. */
   async function captureBillingPage(): Promise<void> {
     if (view === null || pageUrl === null || busy) return;
     setBusy(true);
     try {
-      const first = view.rows[0]?.sub ?? null;
-      if (first === null) {
-        setMessage("no subscription on this site to attach the page to");
+      const chrome = deps.chrome ?? globalChrome();
+      if (chrome === undefined || chrome.runtime === undefined) {
+        // No messaging API (popup-only context): fall back to attaching the
+        // page to the most urgent subscription directly.
+        const first = view.rows[0]?.sub ?? null;
+        if (first === null) {
+          setMessage("no subscription on this site to attach the page to");
+          return;
+        }
+        const updated: Subscription = attachBillingPage(first, pageUrl);
+        await deps.store.put(updated);
+        setMessage(`recorded ${pageUrl} on ${updated.name}`);
         return;
       }
-      const updated: Subscription = attachBillingPage(first, pageUrl);
-      await deps.store.put(updated);
-      setMessage(`recorded ${pageUrl} on ${updated.name}`);
+      const resp = await sendCaptureMessage(chrome, pageUrl);
+      if (resp === null) {
+        setMessage("no reply from the background worker");
+      } else if (resp.ok && resp.draft !== undefined) {
+        setMessage(
+          `pending capture saved: ${resp.draft.sub.name} (${resp.draft.id})`,
+        );
+      } else {
+        setMessage(`error: ${resp?.error ?? "capture failed"}`);
+      }
     } catch (err) {
       setMessage(`error: ${(err as Error).message}`);
     } finally {
@@ -154,6 +195,7 @@ export function Popup(props: { deps: PopupDeps }): preact.JSX.Element {
         type="button"
         onClick={captureBillingPage}
         disabled={busy || view.rows.length === 0}
+        title="Send this page's URL to the background worker as a pending capture draft"
       >
         Capture this billing page
       </button>

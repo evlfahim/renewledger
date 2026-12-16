@@ -71,6 +71,13 @@ describe("npm run build:ext", () => {
     expect(mainJs).not.toMatch(/module\.exports/);
     const backgroundJs = await readFile(join(ext, "background.js"), "utf8");
     expect(backgroundJs).toContain("chrome.runtime.onInstalled");
+    // Step 16: the worker handles the popup's capture message and stores the
+    // pending draft; the popup sends it.
+    expect(backgroundJs).toContain("chrome.runtime.onMessage");
+    expect(backgroundJs).toContain("capture-billing-page");
+    expect(backgroundJs).toContain("putDraft");
+    expect(mainJs).toContain("capture-billing-page");
+    expect(mainJs).toContain("sendMessage");
 
     // --- static assets copied ---------------------------------------------
     const css = await readFile(join(ext, "popup.css"), "utf8");
