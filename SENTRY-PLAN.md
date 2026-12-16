@@ -33,7 +33,7 @@ TypeScript + Node 22; Vite + Preact UI; Dexie/IndexedDB in the browser and a Nod
 Ship `@renewledger/core` as a DOM-free ESM package containing the schema, date/money math, lifecycle state machine, email capture parser, cancel-path resolver and cancel-action generator — all pure functions that receive a `LedgerStore`, `Clock` and `MailClient` interface. The Preact UI is just one consumer; the MV3 extension, a `renewctl` CLI, or an Obsidian/Neovim plugin are others, each supplying its own storage and mail adapter and rendering whatever it likes. `npm run build:core` emits the bundle and `npm run build:ext` proves the split by loading the same core in the extension popup.
 
 ## Steps
-- [ ] 1. Scaffold the repo: npm init, TypeScript, vitest, tsup, eslint, `src/core` and `src/ui`, plus `test`/`typecheck`/`verify` scripts, and land one smoke test — `npm test` green
+- [x] 1. Scaffold the repo: npm init, TypeScript, vitest, tsup, eslint, `src/core` and `src/ui`, plus `test`/`typecheck`/`verify` scripts, and land one smoke test — `npm test` green
 - [ ] 2. Define the Subscription schema (name, price, currency, cycle, nextRenewal, trialEndsAt, cancelPath, cancelUrl, cancelMethod, status, notes) with hand-rolled validators and a schema version — test valid and invalid fixtures
 - [ ] 3. Implement the date/money core: cycle expansion, next-renewal projection from a fixed anchor, trial end, monthly and yearly cost, currency normalization from a local rate table — test with an injected clock and 6 fixtures
 - [ ] 4. Implement the lifecycle state machine (trialing → active → expiring → cancelled-at-period-end → cancelled/paused) and `daysUntilDecision` — test every transition including leap-month and annual edges
