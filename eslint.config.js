@@ -15,4 +15,73 @@ export default tseslint.config(
       "no-console": ["warn", { allow: ["warn", "error"] }],
     },
   },
+  {
+    // The core/UI boundary: src/core is DOM-free and adapter-agnostic.
+    // It may not reference browser globals nor import the UI or store layers.
+    files: ["src/core/**/*.ts"],
+    rules: {
+      "no-restricted-globals": [
+        "error",
+        {
+          name: "document",
+          message: "Core is DOM-free: receive a document via an adapter instead.",
+        },
+        {
+          name: "window",
+          message: "Core is DOM-free: receive browser state via an adapter instead.",
+        },
+        {
+          name: "navigator",
+          message: "Core is DOM-free: receive browser state via an adapter instead.",
+        },
+        {
+          name: "localStorage",
+          message: "Core is DOM-free: use a LedgerStore instead.",
+        },
+        {
+          name: "sessionStorage",
+          message: "Core is DOM-free: use a LedgerStore instead.",
+        },
+        {
+          name: "fetch",
+          message: "Core is DOM-free: receive a MailClient/transport instead.",
+        },
+        {
+          name: "XMLHttpRequest",
+          message: "Core is DOM-free: receive a MailClient/transport instead.",
+        },
+        {
+          name: "alert",
+          message: "Core is DOM-free: render via the consumer instead.",
+        },
+        {
+          name: "confirm",
+          message: "Core is DOM-free: render via the consumer instead.",
+        },
+        {
+          name: "prompt",
+          message: "Core is DOM-free: render via the consumer instead.",
+        },
+        {
+          name: "location",
+          message: "Core is DOM-free: receive the URL via an adapter instead.",
+        },
+      ],
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["../ui", "../ui/*"],
+              message: "Core must not import the UI layer (core is the dependency, not the dependent).",
+            },
+            {
+              group: ["../store", "../store/*"],
+              message: "Core must not import the store layer: consumers inject a LedgerStore.",
+            },
+          ],
+        },
+      ],
+    },
+  },
 );

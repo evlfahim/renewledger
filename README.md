@@ -172,3 +172,24 @@ are rejected rather than mangled.
 round-trips, sorted listing, replace-on-duplicate, v1 migration, invalid
 payloads, delete/clear/count, and persistence across close/re-open — using
 fake-indexeddb and a temp dir, both deleted afterwards.
+
+## Core/UI boundary
+
+`src/core` is the DOM-free heart of the project: it may not reference
+`document`, `window`, `navigator`, storage, `fetch` or any other browser
+global, and it may not import the UI (`src/ui`) or store (`src/store`)
+layers — consumers inject a `LedgerStore`, `Clock` and mail adapter instead.
+
+Two guards enforce this:
+
+- **eslint** — a `src/core/**` override adds `no-restricted-globals`
+  (document/window/navigator/localStorage/fetch/…) and
+  `no-restricted-imports` (no `../ui` or `../store` imports).
+- **`test/coreBundle.test.ts`** — bundles `src/core` with tsup into a temp
+  dir and asserts the ESM output: export syntax with no `require()`, emitted
+  `.d.ts`, zero browser globals, no UI/store imports, and that the bundle
+  loads in plain Node with its pure functions working. It also asserts the
+  checked-in `dist/core` build matches a fresh build, so `npm run verify`
+  catches a stale bundle.
+
+`npm run verify` runs typecheck, lint, the full test suite and `build:core`.
