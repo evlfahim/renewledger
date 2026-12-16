@@ -312,3 +312,127 @@ The whole CLI is tested end-to-end in `test/cli.test.ts`: a scripted run
 (add → list → due → capture → cancel-draft → export → import) against a temp
 ledger file in the OS temp folder, plus argument-parsing and handler unit
 tests.
+
+## Capture-and-cancel walkthrough
+
+The end-to-end flow, in the browser UI (`npm run dev`) or headlessly with the
+CLI. Every step is a pure core function, so the same flow works in the
+extension or an editor plugin.
+
+1. **Paste the confirmation email.** Click "+ Capture email" and paste (or
+   drop) the signup/trial confirmation. The core's `parseCapture` extracts
+   merchant, amount, currency, cycle, trial end and renewal date — each field
+   comes back with a confidence score and the source slice it matched.
+   Headless: `renewctl capture receipt.eml`.
+2. **Review the draft.** The capture pane highlights every parsed field
+   (color-coded by confidence) and flags missing fields inline. Edit anything:
+   a user edit takes full confidence and recomputes the missing list.
+3. **Save.** `draftToSubscription` validates the form through the schema
+   validator (every problem reported at once); `saveDraft` persists it through
+   the `LedgerStore`. The subscription lands in the ledger with status
+   `trialing` or `active` (see `deriveStatus`).
+4. **Watch the countdown.** The ledger list sorts by next decision: the
+   lifecycle core's `decisionDate` is the trial end (for trialing subs) or the
+   renewal minus the reminder threshold (default 7 days, overridable per
+   subscription), and `daysUntilDecision` drives the live countdowns and the
+   "needs a decision" banner. Headless: `renewctl due --days 7`.
+5. **Decide.** When the decision is due, open the detail pane: it shows the
+   exact cancel path (ordered steps, deep link, method, prorated-refund and
+   keep-benefit flags) resolved by `resolveCancelPath`.
+6. **Cancel in one click.** Either:
+   - **mailto** — `buildCancelMailto` produces a prefilled email to the vendor
+     with the nudge text as the body;
+   - **copy nudge** — `buildNudgeText` gives copyable text with the price,
+     renewal, flags and numbered cancel instructions;
+   - **cancel at period end** — the toggle moves the sub through the lifecycle
+     state machine (`cancel-requested` event) to `cancelled-at-period-end`,
+     with an undo bar;
+   - **reminder** — `buildIcsReminder` writes a deterministic `.ics` file for
+     the decision date.
+   Headless: `renewctl cancel-draft sub-netflix --email bye@netflix.com`
+   prints all three artifacts.
+
+The terminal state is always an action — a sent email, a copied nudge, a
+cancelled-at-period-end flag or a calendar reminder — never a chart.
+
+## Reuse `@renewledger/core` as a plugin
+
+`src/core` is the DOM-free heart of the project: `npm run build:core` bundles
+it as ESM + `.d.ts` into `dist/core` (asserted by `test/coreBundle.test.ts`:
+no browser globals, no UI/store imports, loads in plain Node). Any consumer —
+the Preact UI, the MV3 extension, the `renewctl` CLI, or an Obsidian/Neovim
+plugin — is just another adapter host. The core receives three injected
+interfaces and renders nothing itself:
+
+### The three adapters
+
+- **`LedgerStore`** (`src/store/store.ts`) — persistence:
+  `open`/`close`/`list`/`get`/`put`/`remove`/`clear`/`count`. Two adapters
+  ship: `JsonFileLedgerStore` (Node, a JSON file on disk) and
+  `DexieLedgerStore` (browser/extension, IndexedDB via Dexie). Implement the
+  interface yourself for any other backend; records are stored as
+  `{ version, sub }` envelopes and migrated + validated on read.
+- **`Clock`** (`src/core/index.ts`) — `{ now(): number }`, epoch ms. The core
+  never reads the wall clock itself, so every date rule is testable: inject a
+  fake clock and assert leap months, annual edges and countdowns
+  deterministically. `systemClock` is the real one.
+- **Mail adapter** — the core generates the artifacts; the host sends them.
+  `buildCancelMailto(sub, email)` returns a `mailto:` URL and
+  `buildCancelActions(sub, { clock, email, thresholdDays? })` bundles the
+  mailto, the nudge text and the `.ics` file. Your host decides what to do
+  with them: `window.open` in the browser, `chrome.tabs` in the extension,
+  `console.log` in the CLI, or hand the `.ics` to the OS calendar.
+
+### Extension
+
+`src/ext/` is the reference consumer. The MV3 popup loads the same core,
+filters subscriptions by the current site domain (`siteDomain` /
+`matchSubsForSite` in `src/ext/site.ts`) and an N-day threshold, renders the
+list, and captures the billing page URL as a pending draft
+(`src/ext/drafts.ts`). Build with `npm run build:ext` and load `dist/ext` in
+Chrome via "Load unpacked".
+
+### CLI
+
+`src/cli/` is the Node consumer: `JsonFileLedgerStore` + `systemClock` +
+stdout as the mail adapter. Every command is a thin wrapper over tested core
+functions (see the renewctl section above).
+
+### Editor plugin (Obsidian / Neovim / anything else)
+
+Implement `LedgerStore` over your own storage (a file, SQLite, a note),
+inject a `Clock`, and call the pure functions directly:
+
+```ts
+import {
+  parseCapture,
+  validateSubscription,
+  decisionDate,
+  daysUntilDecision,
+  resolveCancelPath,
+  buildCancelActions,
+  systemClock,
+} from "@renewledger/core"; // dist/core after `npm run build:core`
+
+// 1. Capture: parse a confirmation email into a draft.
+const draft = parseCapture(emailText, { now: systemClock.now() });
+
+// 2. Validate: every problem reported at once.
+const check = validateSubscription(rawPayloadFromDraft(draft));
+
+// 3. Decide: when is the user's decision due?
+const due = decisionDate(sub, 7);
+const days = daysUntilDecision(sub, systemClock, 7);
+
+// 4. Cancel: the terminal action, not a chart.
+const path = resolveCancelPath(sub);
+const actions = buildCancelActions(sub, {
+  clock: systemClock,
+  email: "support@vendor.com",
+});
+// actions.mailto / actions.nudge / actions.ics — render or send as you like.
+```
+
+Because the core is pure and DOM-free, the same code path is exercised by the
+vitest suite, the CLI's end-to-end test and the extension build — a plugin
+gets the tested behavior for free.
