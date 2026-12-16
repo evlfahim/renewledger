@@ -17,6 +17,7 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 import {
   buildCancelActions,
   type Clock,
+  type Subscription,
 } from "../core/index.js";
 import { DexieLedgerStore } from "../store/browser.js";
 import type { LedgerStore } from "../store/browser.js";
@@ -30,6 +31,7 @@ import {
   type DetailView,
   type LedgerRow,
 } from "./view.js";
+import { CapturePane } from "./capturePane.js";
 
 /** The vendor email used for the prefilled cancel mailto. */
 const VENDOR_EMAIL = "support@renewledger.local";
@@ -175,6 +177,7 @@ function DetailPane(props: {
   detail: DetailView;
   clock: Clock;
   thresholdDays: number;
+  onEdit: () => void;
 }) {
   const { detail } = props;
   const sub = detail.sub;
@@ -253,6 +256,7 @@ function DetailPane(props: {
         { class: "action", onClick: copyNudge },
         copied ? "Copied!" : "Copy nudge text",
       ),
+      h("button", { class: "action secondary", onClick: props.onEdit }, "Edit"),
     ),
     sub.notes !== undefined ? h("p", { class: "notes" }, sub.notes) : null,
   );
@@ -264,7 +268,9 @@ export function App(props: { store: LedgerStore; clock?: Clock }) {
   const thresholdDays = DEFAULT_THRESHOLD_DAYS;
   const [reloadToken, setReloadToken] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  // Bumped after mutations (capture/edit/cancel toggles in steps 11–12).
+  const [captureOpen, setCaptureOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  // Bumped after mutations (capture save / edit save).
   const reload = () => setReloadToken((n) => n + 1);
   const state = useLedger({
     store: props.store,
@@ -283,10 +289,46 @@ export function App(props: { store: LedgerStore; clock?: Clock }) {
       ? detailView(selected.sub, clock, thresholdDays)
       : null;
 
+  const openCapture = () => {
+    setEditingId(null);
+    setCaptureOpen(true);
+  };
+  const openEdit = (id: string) => {
+    setEditingId(id);
+    setCaptureOpen(true);
+  };
+  const closeCapture = () => {
+    setCaptureOpen(false);
+    setEditingId(null);
+  };
+  const onSaved = (sub: Subscription) => {
+    closeCapture();
+    setSelectedId(sub.id);
+    reload();
+  };
+
   return h(
     "div",
     { class: "app" },
-    h("header", null, h("h1", null, "RenewLedger")),
+    h(
+      "header",
+      null,
+      h("h1", null, "RenewLedger"),
+      h(
+        "button",
+        { class: "capture-open", onClick: openCapture },
+        "+ Capture email",
+      ),
+    ),
+    captureOpen
+      ? h(CapturePane, {
+          store: props.store,
+          clock,
+          editingId,
+          onClose: closeCapture,
+          onSaved,
+        })
+      : null,
     state === null
       ? h("p", { class: "loading" }, "Loading ledger…")
       : h(
@@ -315,7 +357,12 @@ export function App(props: { store: LedgerStore; clock?: Clock }) {
               { class: "detail-pane" },
               detail === null
                 ? h("p", { class: "empty" }, "Select a subscription to see its cancel path.")
-                : h(DetailPane, { detail, clock, thresholdDays }),
+                : h(DetailPane, {
+                    detail,
+                    clock,
+                    thresholdDays,
+                    onEdit: () => openEdit(detail.sub.id),
+                  }),
             ),
           ),
         ),

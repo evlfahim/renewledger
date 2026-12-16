@@ -235,3 +235,177 @@ body {
 .loading {
   color: var(--muted);
 }
+
+/* --- Capture pane (step 11) ------------------------------------------- */
+
+.capture-open {
+  margin-left: 12px;
+  background: var(--accent);
+  color: #0b1220;
+  border: none;
+  border-radius: 6px;
+  padding: 8px 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.app header {
+  display: flex;
+  align-items: center;
+}
+
+.capture {
+  background: var(--panel);
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+.capture-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.capture-head h2 {
+  margin: 0;
+}
+
+.capture-close {
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.dropzone {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.capture-input {
+  width: 100%;
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+  padding: 10px;
+  font-family: inherit;
+  resize: vertical;
+}
+
+.file-label {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.capture-note {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.capture-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.capture-confidence {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.field {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 10px;
+  align-items: center;
+}
+
+.field label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.field-label {
+  color: var(--muted);
+  font-size: 0.8rem;
+  min-width: 90px;
+}
+
+.field input,
+.field select {
+  flex: 1;
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 8px;
+}
+
+.field.missing input,
+.field.missing select {
+  border-color: var(--warn);
+}
+
+.confidence {
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.conf-high {
+  color: var(--ok);
+}
+
+.conf-medium {
+  color: var(--warn);
+}
+
+.conf-low {
+  color: var(--danger);
+}
+
+.conf-none {
+  color: var(--muted);
+}
+
+.field-source {
+  grid-column: 2;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-style: italic;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.field-error {
+  grid-column: 1 / -1;
+  color: var(--danger);
+  font-size: 0.8rem;
+}
+
+.capture-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.action.secondary {
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+.action:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

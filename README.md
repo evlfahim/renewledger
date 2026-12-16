@@ -196,6 +196,27 @@ Two guards enforce this:
 
 `npm run verify` runs typecheck, lint, the full test suite and `build:core`.
 
+## Capture UI
+
+The "+ Capture email" button (and the "Edit" button in the detail pane) opens
+the capture pane. The view model lives in `src/ui/capture.ts` (DOM-free, tested
+in `test/captureUi.test.ts`); `src/ui/capturePane.tsx` is a thin Preact shell:
+
+- **Paste or drop** — a textarea for pasted confirmation text, plus drag-and-drop
+  or a file picker for `.eml` files; the text is parsed live with the core's
+  `parseCapture` against the injected clock.
+- **Parsed draft with highlighted fields** — every field shows its confidence
+  (color-coded high/medium/low) and the source slice the rule matched; fields
+  the parser could not find are flagged "missing" inline with a warning border.
+- **Edit** — every field is editable; a user edit takes full confidence, clears
+  the highlight and recomputes the missing list and overall confidence.
+- **Inline validation** — the core's hand-rolled validator reports every problem
+  at once, mapped back onto the capture fields (`draftToSubscription`); Save is
+  disabled until the form is valid.
+- **Save** — `saveDraft` persists through the `LedgerStore` (new ids are slugged
+  from the merchant name; re-saving with the same id replaces the record) and
+  the pane closes, selecting the saved subscription.
+
 ## Ledger UI
 
 `npm run dev` (or `npm run build:ui` for a static `dist/ui`) serves the Preact
