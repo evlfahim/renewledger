@@ -1,0 +1,64 @@
+{
+  "version": 3,
+  "subs": {
+    "sub-netflix": {
+      "version": 3,
+      "sub": {
+        "id": "sub-netflix",
+        "name": "Netflix",
+        "price": 15.49,
+        "currency": "USD",
+        "cycle": "monthly",
+        "nextRenewal": "2026-12-20",
+        "cancelPath": [
+          "Account",
+          "Billing",
+          "Cancel"
+        ],
+        "cancelMethod": "self-serve",
+        "status": "active",
+        "createdAt": 1797406186315,
+        "cancelUrl": "https://netflix.com/cancel"
+      }
+    },
+    "sub-acme-cloud": {
+      "version": 3,
+      "sub": {
+        "id": "sub-acme-cloud",
+        "name": "Acme Cloud",
+        "price": 99,
+        "currency": "EUR",
+        "cycle": "yearly",
+        "nextRenewal": "2027-06-01",
+        "cancelPath": [
+          "Account",
+          "Billing",
+          "Cancel"
+        ],
+        "cancelMethod": "email",
+        "status": "active",
+        "createdAt": 1797406186341,
+        "trialEndsAt": "2026-12-18"
+      }
+    },
+    "sub-spotify-premium": {
+      "version": 3,
+      "sub": {
+        "id": "sub-spotify-premium",
+        "name": "Spotify Premium",
+        "price": 11.99,
+        "currency": "USD",
+        "cycle": "monthly",
+        "nextRenewal": "2027-01-10",
+        "cancelPath": [
+          "Account",
+          "Billing",
+          "Cancel"
+        ],
+        "cancelMethod": "self-serve",
+        "status": "active",
+        "createdAt": 1797422400000
+      }
+    }
+  }
+}

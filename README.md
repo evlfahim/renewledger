@@ -22,9 +22,10 @@ npm test          # vitest suite (test/**/*.test.ts)
 npm run typecheck # tsc --noEmit
 npm run lint      # eslint (flat config)
 npm run build:core# tsup: bundles src/core as ESM + .d.ts into dist/core
+npm run build:cli # tsup: bundles the renewctl CLI into dist/cli (+ bin)
 npm run build:ui  # vite: bundles the Preact UI into dist/ui
 npm run dev       # vite dev server for the UI
-npm run verify    # typecheck + lint + test + build:core
+npm run verify    # typecheck + lint + test + build:core + build:cli
 ```
 
 ## Layout
@@ -35,6 +36,8 @@ src/core/   DOM-free deterministic core (schema, date/money math, state
             Receives a LedgerStore, Clock and MailClient — never touches the DOM.
 src/store/  Persistence adapters behind one LedgerStore interface:
             Dexie/IndexedDB (browser, extension) and JSON file (Node, CLI).
+src/cli/    The renewctl CLI: headless add/list/due/capture/cancel-draft/
+            export/import over a JSON-file ledger.
 src/ui/     Preact UI; only ever a consumer of the core.
 test/       vitest tests (fake-indexeddb available for store tests).
 ```
@@ -262,3 +265,44 @@ in `src/ui/cancel.ts` (DOM-free, tested in `test/cancelUi.test.ts`):
   the core's `decisionDate` prefers `sub.reminderThresholdDays` when set, so
   countdowns, the banner and the .ics reminder all follow the sub's own
   threshold. Clearing the select falls back to the default.
+
+## renewctl CLI
+
+`src/cli/` is the headless face of the same core: it consumes the DOM-free
+core and the JSON-file `LedgerStore` adapter, so every command is a thin
+wrapper over tested pure functions. Build it with `npm run build:cli`
+(emit `dist/cli/main.js` plus an executable `dist/cli/renewctl.mjs` bin):
+
+```bash
+./dist/cli/renewctl.mjs --ledger ledger.json add \
+  --name Netflix --price 15.49 --currency USD --cycle monthly \
+  --renewal 2026-12-20 --cancel-method self-serve --status active
+./dist/cli/renewctl.mjs --ledger ledger.json list        # sorted by next decision
+./dist/cli/renewctl.mjs --ledger ledger.json due --days 7
+./dist/cli/renewctl.mjs --ledger ledger.json capture receipt.eml
+./dist/cli/renewctl.mjs --ledger ledger.json cancel-draft sub-netflix --email bye@netflix.com
+./dist/cli/renewctl.mjs --ledger ledger.json export --out copy.json
+./dist/cli/renewctl.mjs --ledger other.json import copy.json
+```
+
+- **add** — validate flags through the schema validator and store the sub
+  (`--cancel-path "a;b;c"` for ordered steps, `--trial-end`, `--cancel-url`,
+  `--notes`).
+- **list / due** — subscriptions sorted by decision date; `due` filters to
+  those whose decision is due within N days (default 7).
+- **capture \<file\>** — run the inbox capture parser over a confirmation
+  email (plain text or .eml) and save the draft; missing fields fall back to
+  defaults and the output reports confidence + missing fields.
+- **cancel-draft \<id\>** — print the one-click cancel artifacts: the
+  prefilled mailto, the copyable nudge text and the .ics reminder (honouring
+  the sub's own `reminderThresholdDays`).
+- **export / import** — write the ledger file (stdout or `--out`) and merge a
+  ledger file into another ledger.
+- Global flags: `--ledger <file>` (default `./renewledger.json`) and
+  `--now <epoch-ms>` for deterministic runs. Exit codes: 0 ok, 1 usage,
+  2 runtime.
+
+The whole CLI is tested end-to-end in `test/cli.test.ts`: a scripted run
+(add → list → due → capture → cancel-draft → export → import) against a temp
+ledger file in the OS temp folder, plus argument-parsing and handler unit
+tests.

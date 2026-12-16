@@ -16,6 +16,13 @@ export default tseslint.config(
     },
   },
   {
+    // Node scripts run outside the bundler: they may use process/console.
+    files: ["scripts/**/*.mjs"],
+    languageOptions: {
+      globals: { process: "readonly", console: "readonly" },
+    },
+  },
+  {
     // The core/UI boundary: src/core is DOM-free and adapter-agnostic.
     // It may not reference browser globals nor import the UI or store layers.
     files: ["src/core/**/*.ts"],
