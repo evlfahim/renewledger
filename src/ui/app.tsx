@@ -16,22 +16,16 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 
 import {
   buildCancelActions,
-  daysUntilTrialEnd,
-  monthlyCost,
-  yearlyCost,
   type Clock,
-  type Subscription,
 } from "../core/index.js";
-import { DexieLedgerStore } from "../store/dexie.js";
-import type { LedgerStore } from "../store/store.js";
+import { DexieLedgerStore } from "../store/browser.js";
+import type { LedgerStore } from "../store/browser.js";
 import {
   DEFAULT_THRESHOLD_DAYS,
-  burnTotals,
   detailView,
   formatCountdown,
   formatMoney,
   loadLedgerView,
-  sortByDecision,
   type BurnTotals,
   type DetailView,
   type LedgerRow,
@@ -270,6 +264,8 @@ export function App(props: { store: LedgerStore; clock?: Clock }) {
   const thresholdDays = DEFAULT_THRESHOLD_DAYS;
   const [reloadToken, setReloadToken] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Bumped after mutations (capture/edit/cancel toggles in steps 11–12).
+  const reload = () => setReloadToken((n) => n + 1);
   const state = useLedger({
     store: props.store,
     clock,
@@ -278,6 +274,7 @@ export function App(props: { store: LedgerStore; clock?: Clock }) {
     selectedId,
     onSelect: setSelectedId,
   });
+  void reload;
 
   const selected =
     state?.rows.find((r) => r.sub.id === selectedId) ?? null;

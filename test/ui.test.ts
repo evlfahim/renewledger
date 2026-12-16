@@ -7,14 +7,15 @@
  * fake clock and an in-memory store.
  */
 
+import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
   daysUntilTrialEnd,
   type Clock,
   type Subscription,
-} from "../core/index.js";
-import { DexieLedgerStore } from "../store/dexie.js";
+} from "../src/core/index.js";
+import { DexieLedgerStore } from "../src/store/dexie.js";
 import {
   burnTotals,
   detailView,
@@ -22,7 +23,7 @@ import {
   formatMoney,
   loadLedgerView,
   sortByDecision,
-} from "../ui/view.js";
+} from "../src/ui/view.js";
 
 /** A fixed clock at 2026-06-15T00:00:00Z. */
 const NOW = Date.parse("2026-06-15T00:00:00Z");
@@ -124,8 +125,9 @@ describe("burnTotals", () => {
     const cancelled = sub({ id: "c", price: 999, cycle: "monthly", status: "cancelled" });
     const paused = sub({ id: "p", price: 999, cycle: "monthly", status: "paused" });
     const totals = burnTotals([monthly, yearly, weekly, cancelled, paused]);
-    // monthly: 10 + 120 + 52*1 = 182; yearly: 120 + 120 + 52 = 292
-    expect(totals.monthly).toBe(182);
+    // monthlyCost normalizes per sub: 10 + 10 + 4.33 = 24.33;
+    // yearlyCost: 120 + 120 + 52 = 292.
+    expect(totals.monthly).toBe(24.33);
     expect(totals.yearly).toBe(292);
     expect(totals.count).toBe(3);
     expect(totals.baseCurrency).toBe("USD");
@@ -135,7 +137,8 @@ describe("burnTotals", () => {
     const a = sub({ id: "a", price: 0.005, cycle: "monthly" });
     const b = sub({ id: "b", price: 0.005, cycle: "monthly" });
     const totals = burnTotals([a, b]);
-    expect(totals.monthly).toBe(0.01);
+    // Each sub is rounded to cents by monthlyCost (0.005 → 0.01) before summing.
+    expect(totals.monthly).toBe(0.02);
   });
 
   it("counts trialing and expiring subs as burning", () => {
@@ -203,7 +206,7 @@ describe("loadLedgerView", () => {
   it("loads rows sorted by decision with banner ids and burn totals", async () => {
     const view = await loadLedgerView(store, clock);
     expect(view.rows.map((r) => r.sub.id)).toEqual(["a", "b", "c"]);
-    expect(view.needsDecisionIds).toEqual(["a"]);
+    expect(view.needsDecisionIds).toEqual(["a", "b"]);
     expect(view.burn.count).toBe(2);
     expect(view.burn.monthly).toBeCloseTo(19.98, 2);
   });

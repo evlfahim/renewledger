@@ -16,7 +16,7 @@ import {
   type Clock,
   type Subscription,
 } from "../core/index.js";
-import type { LedgerStore } from "../store/store.js";
+import type { LedgerStore } from "../store/browser.js";
 
 /** Default reminder threshold (days before the decision date). */
 export const DEFAULT_THRESHOLD_DAYS = 7;

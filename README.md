@@ -22,6 +22,8 @@ npm test          # vitest suite (test/**/*.test.ts)
 npm run typecheck # tsc --noEmit
 npm run lint      # eslint (flat config)
 npm run build:core# tsup: bundles src/core as ESM + .d.ts into dist/core
+npm run build:ui  # vite: bundles the Preact UI into dist/ui
+npm run dev       # vite dev server for the UI
 npm run verify    # typecheck + lint + test + build:core
 ```
 
@@ -193,3 +195,26 @@ Two guards enforce this:
   catches a stale bundle.
 
 `npm run verify` runs typecheck, lint, the full test suite and `build:core`.
+
+## Ledger UI
+
+`npm run dev` (or `npm run build:ui` for a static `dist/ui`) serves the Preact
+app. It is a thin shell over the DOM-free view model in `src/ui/view.ts`:
+
+- **Ledger list** sorted by next decision — decision-due subs first (most
+  overdue first), then soonest decision, then terminal states (cancelled,
+  paused, cancelled-at-period-end) by id.
+- **Live countdowns** per row: trial countdowns for trialing subs, otherwise
+  the decision countdown (`3 days left`, `due today`, `2 days overdue`).
+- **"Needs a decision" banner** listing every due/overdue sub with a
+  jump-to-review button.
+- **Burn strip** — monthly and yearly totals over trialing/active/expiring
+  subs, normalized per-cycle by the core's money math.
+- **Detail pane** — the exact cancel path (ordered steps, deep link, method,
+  prorated-refund and keep-benefit flags) plus the one-click actions: a
+  prefilled cancel mailto and a copyable nudge text.
+
+The UI imports only `src/store/browser.ts` (the browser-safe store surface),
+so the Node JSON-file adapter never enters the browser bundle. All view-model
+logic is tested in `test/ui.test.ts` against a fake clock and an in-memory
+Dexie store.
