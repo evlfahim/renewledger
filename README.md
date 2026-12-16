@@ -31,6 +31,8 @@ npm run verify    # typecheck + lint + test + build:core
 src/core/   DOM-free deterministic core (schema, date/money math, state
             machine, capture parser, cancel-path resolver, action generator).
             Receives a LedgerStore, Clock and MailClient — never touches the DOM.
+src/store/  Persistence adapters behind one LedgerStore interface:
+            Dexie/IndexedDB (browser, extension) and JSON file (Node, CLI).
 src/ui/     Preact UI; only ever a consumer of the core.
 test/       vitest tests (fake-indexeddb available for store tests).
 ```
@@ -145,3 +147,28 @@ subscription plus an injected `Clock`:
 `test/cancelAction.test.ts` asserts the exact byte-for-byte output of the
 mailto, the nudge text and the .ics file, including folding, escaping, the
 decision-date rule and determinism across runs.
+
+## Persistence
+
+`src/store/` puts two adapters behind one `LedgerStore` interface
+(`open`/`close`/`list`/`get`/`put`/`remove`/`clear`/`count`):
+
+- **`JsonFileLedgerStore`** (Node) — a single JSON file on disk. Parent
+  directories are created on open; writes go to `<path>.tmp` and are renamed
+  over the target, and concurrent writes are serialized through an internal
+  promise chain so read-modify-write cannot interleave.
+- **`DexieLedgerStore`** (browser / MV3 extension) — IndexedDB via Dexie.
+  Accepts a pre-built `LedgerDatabase` for tests that want to inspect or
+  reset the same DB.
+
+Both adapters store `{ version, sub }` envelopes and run every record through
+`migrateRecord` + `validateSubscription` on read, so a version-1 ledger opens
+cleanly in a version-2 build (the `proratedRefund` / `keepBenefitUntil` flags
+are filled from per-method defaults) and a corrupt record surfaces as a
+`LedgerStoreError` instead of a silent mangle. Records newer than the build
+are rejected rather than mangled.
+
+`test/store.test.ts` runs the same contract suite against both adapters —
+round-trips, sorted listing, replace-on-duplicate, v1 migration, invalid
+payloads, delete/clear/count, and persistence across close/re-open — using
+fake-indexeddb and a temp dir, both deleted afterwards.
