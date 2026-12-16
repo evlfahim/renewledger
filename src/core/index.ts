@@ -23,6 +23,7 @@ export function daysBetween(from: number, to: number): number {
 export * from "./schema.js";
 export * from "./money.js";
 export * from "./lifecycle.js";
+export * from "./capture.js";
 
 /**
  * The smoke-test primitive: how many days remain until `deadline`

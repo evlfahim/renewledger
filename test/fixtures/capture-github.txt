@@ -1,0 +1,12 @@
+Subject: GitHub Pro confirmation
+
+Your subscription is confirmed.
+
+  Plan:        GitHub Pro
+  Price:       USD 4.00 per month
+  Next charge: 2026-04-01
+
+You can cancel at any time before your next billing date.
+
+Thank you,
+GitHub

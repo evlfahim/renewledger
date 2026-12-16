@@ -1,0 +1,19 @@
+From: Acme Cloud <billing@acme.example>
+To: you@example.com
+Subject: Your Acme Pro trial is confirmed
+Date: Mon, 16 Feb 2026 09:00:00 +0000
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+Welcome to Acme Pro!
+
+Your 14-day free trial has started and ends on March 2, 2026.
+After the trial you will be charged =E2=82=AC8.99 monthly.
+
+Your trial ends: 2026-03-02
+First charge: =E2=82=AC8.99/month, billed monthly.
+
+Manage your subscription: https://acme.example/account
+
+Thanks,
+Acme Cloud
