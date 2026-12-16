@@ -41,10 +41,14 @@ export function siteDomain(url: string): string | null {
   // Strip a leading `www.` so `www.netflix.com` and `netflix.com` agree.
   if (labels.length > 2 && labels[0] === "www") labels.shift();
   if (labels.length <= 2) return labels.join(".");
-  // Check the last three labels against the local public-suffix table.
+  // Check the last three labels against the local public-suffix table. The
+  // registrable domain is the suffix plus one more label — but only when the
+  // host has that label to give (a bare `example.co.uk` host has none, so it
+  // stays as-is).
   const lastThree = labels.slice(-3).join(".");
   const suffixLen = MULTI_LABEL_SUFFIXES.has(lastThree) ? 3 : 2;
-  return labels.slice(-suffixLen).join(".");
+  if (labels.length <= suffixLen) return labels.join(".");
+  return labels.slice(-(suffixLen + 1)).join(".");
 }
 
 /**
@@ -63,7 +67,15 @@ export function subMatchesSite(sub: Subscription, pageUrl: string): boolean {
 
   if (sub.notes !== undefined) {
     const m = /(?:^|\n)\s*site:\s*(\S+)/i.exec(sub.notes);
-    if (m !== null && siteDomain(m[1]!) === domain) return true;
+    if (m !== null) {
+      // The marker may be a bare domain (`site: hulu.com`) or a full URL;
+      // reduce it to its registrable domain either way.
+      const marker = m[1]!;
+      const markerDomain = marker.includes("://")
+        ? siteDomain(marker)
+        : siteDomain(`https://${marker}`);
+      if (markerDomain === domain) return true;
+    }
   }
 
   return false;
