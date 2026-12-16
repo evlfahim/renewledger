@@ -5,4 +5,5 @@
 
 export * from "./args.js";
 export * from "./commands.js";
+export * from "./seed.js";
 export { main, DEFAULT_LEDGER_PATH } from "./main.js";

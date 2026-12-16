@@ -18,6 +18,7 @@ export const COMMANDS = [
   "cancel-draft",
   "export",
   "import",
+  "seed",
   "help",
 ] as const;
 export type Command = (typeof COMMANDS)[number];

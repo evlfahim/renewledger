@@ -18,11 +18,13 @@ import {
   runCli,
   sortByDecision,
   subscriptionFromAddFlags,
+  demoSubscriptions,
   type CliContext,
   type CliIo,
 } from "../src/cli/index.js";
 import { main } from "../src/cli/main.js";
 import { JsonFileLedgerStore } from "../src/store/index.js";
+import { validateSubscription } from "../src/core/index.js";
 import type { Subscription } from "../src/core/index.js";
 
 /** A fixed clock: 2026-12-16T12:00:00Z. */
@@ -226,6 +228,44 @@ describe("renewctl end-to-end", () => {
     expect(listFresh.io.lines.join("\n")).toContain("sub-spotify-premium");
   });
 
+  it("seed fills a ledger with demo data and refuses without --force", async () => {
+    // --- seed into an empty ledger -----------------------------------------
+    const seed = await run(["seed", "--now", String(NOW)]);
+    expect(seed.code).toBe(0);
+    const seedText = seed.io.lines.join("\n");
+    expect(seedText).toContain("seeded 6 demo subscription(s)");
+    expect(seedText).toContain("sub-demo-netflix");
+    expect(seedText).toContain("sub-demo-trial");
+
+    // --- the seeded ledger lists and has a due entry ------------------------
+    const list = await run(["list"]);
+    expect(list.code).toBe(0);
+    const listText = list.io.lines.join("\n");
+    for (const id of [
+      "sub-demo-netflix",
+      "sub-demo-acme-cloud",
+      "sub-demo-trial",
+      "sub-demo-podcast",
+      "sub-demo-gym",
+      "sub-demo-newsstand",
+    ]) {
+      expect(listText).toContain(id);
+    }
+    const due = await run(["due", "--days", "7"]);
+    expect(due.io.lines.join("\n")).toContain("sub-demo-netflix");
+
+    // --- seeding again without --force is a runtime error -------------------
+    const again = await run(["seed"]);
+    expect(again.code).toBe(2);
+    expect(again.io.errors.join("\n")).toContain("--force");
+
+    // --- with --force it re-seeds (idempotent put) --------------------------
+    const forced = await run(["seed", "--force"]);
+    expect(forced.code).toBe(0);
+    const list2 = await run(["list"]);
+    expect(list2.io.lines.filter((l) => l.startsWith("sub-demo-")).length).toBe(6);
+  });
+
   it("add rejects invalid flags with a usage error", async () => {
     const res = await run([
       "add",
@@ -352,8 +392,39 @@ describe("cli handlers", () => {
   });
 
   it("HELP_TEXT documents every command", () => {
-    for (const cmd of ["add", "list", "due", "capture", "cancel-draft", "export", "import"]) {
+    for (const cmd of ["add", "list", "due", "capture", "cancel-draft", "export", "import", "seed"]) {
       expect(HELP_TEXT).toContain(cmd);
     }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Demo seed data
+// ---------------------------------------------------------------------------
+
+describe("demoSubscriptions", () => {
+  it("is deterministic for a fixed clock and covers every status", () => {
+    const a = demoSubscriptions(clock);
+    const b = demoSubscriptions(clock);
+    expect(a).toEqual(b);
+    expect(a.length).toBe(6);
+    const statuses = new Set(a.map((s) => s.status));
+    expect(statuses).toEqual(
+      new Set(["active", "trialing", "expiring", "cancelled-at-period-end", "paused"]),
+    );
+    // Every record validates against the schema.
+    for (const sub of a) {
+      const check = validateSubscription(sub);
+      expect(check.ok, `${sub.id}: ${check.errors.join("; ")}`).toBe(true);
+    }
+    // Renewal dates are relative to the clock (Netflix renews in 4 days).
+    const netflix = a.find((s) => s.id === "sub-demo-netflix");
+    expect(netflix?.nextRenewal).toBe("2026-12-20");
+  });
+
+  it("shifts renewal dates when the clock moves", () => {
+    const later = demoSubscriptions({ now: () => NOW + 30 * 86_400_000 });
+    const netflix = later.find((s) => s.id === "sub-demo-netflix");
+    expect(netflix?.nextRenewal).toBe("2027-01-19");
   });
 });

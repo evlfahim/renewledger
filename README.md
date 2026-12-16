@@ -23,9 +23,10 @@ npm run typecheck # tsc --noEmit
 npm run lint      # eslint (flat config)
 npm run build:core# tsup: bundles src/core as ESM + .d.ts into dist/core
 npm run build:cli # tsup: bundles the renewctl CLI into dist/cli (+ bin)
+npm run build:ext # tsup: bundles the MV3 extension into dist/ext
 npm run build:ui  # vite: bundles the Preact UI into dist/ui
 npm run dev       # vite dev server for the UI
-npm run verify    # typecheck + lint + test + build:core + build:cli
+npm run verify    # typecheck + lint + test + build:core + build:cli + build:ext
 ```
 
 ## Layout
@@ -37,7 +38,7 @@ src/core/   DOM-free deterministic core (schema, date/money math, state
 src/store/  Persistence adapters behind one LedgerStore interface:
             Dexie/IndexedDB (browser, extension) and JSON file (Node, CLI).
 src/cli/    The renewctl CLI: headless add/list/due/capture/cancel-draft/
-            export/import over a JSON-file ledger.
+            export/import/seed over a JSON-file ledger.
 src/ui/     Preact UI; only ever a consumer of the core.
 test/       vitest tests (fake-indexeddb available for store tests).
 ```
@@ -283,6 +284,7 @@ wrapper over tested pure functions. Build it with `npm run build:cli`
 ./dist/cli/renewctl.mjs --ledger ledger.json cancel-draft sub-netflix --email bye@netflix.com
 ./dist/cli/renewctl.mjs --ledger ledger.json export --out copy.json
 ./dist/cli/renewctl.mjs --ledger other.json import copy.json
+./dist/cli/renewctl.mjs --ledger demo.json seed   # deterministic demo data
 ```
 
 - **add** — validate flags through the schema validator and store the sub
@@ -298,6 +300,10 @@ wrapper over tested pure functions. Build it with `npm run build:cli`
   the sub's own `reminderThresholdDays`).
 - **export / import** — write the ledger file (stdout or `--out`) and merge a
   ledger file into another ledger.
+- **seed** — fill the ledger with deterministic demo subscriptions
+  (`src/cli/seed.ts`) covering every lifecycle status, all three cycles and
+  two currencies, with renewal dates computed relative to the clock. Refuses
+  a non-empty ledger unless `--force` is passed.
 - Global flags: `--ledger <file>` (default `./renewledger.json`) and
   `--now <epoch-ms>` for deterministic runs. Exit codes: 0 ok, 1 usage,
   2 runtime.

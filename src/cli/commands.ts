@@ -39,6 +39,7 @@ import {
 import type { LedgerFile, LedgerStore } from "../store/index.js";
 import { CliError, requireFlag, requireNumber } from "./args.js";
 import { COMMANDS } from "./args.js";
+import { demoSubscriptions } from "./seed.js";
 
 /** Where a handler writes its output. */
 export interface CliIo {
@@ -376,6 +377,34 @@ export async function cmdImport(
 }
 
 // ---------------------------------------------------------------------------
+// seed
+// ---------------------------------------------------------------------------
+
+/**
+ * `renewctl seed` — fill the ledger with a deterministic set of demo
+ * subscriptions covering every lifecycle status. Refuses to overwrite a
+ * non-empty ledger unless `--force` is passed.
+ */
+export async function cmdSeed(
+  ctx: CliContext,
+  req: CliRequestLike,
+): Promise<number> {
+  const existing = await ctx.store.list();
+  if (existing.length > 0 && req.flags["force"] === undefined) {
+    throw new CliError(
+      `renewctl seed: ledger already has ${existing.length} subscription(s); ` +
+        `pass --force to seed anyway`,
+      2,
+    );
+  }
+  const subs = demoSubscriptions(ctx.clock);
+  for (const sub of subs) await ctx.store.put(sub);
+  ctx.io.out(`seeded ${subs.length} demo subscription(s)`);
+  for (const sub of subs) ctx.io.out(`  ${sub.id}\t${sub.name}\t${sub.status}`);
+  return 0;
+}
+
+// ---------------------------------------------------------------------------
 // help
 // ---------------------------------------------------------------------------
 
@@ -394,6 +423,7 @@ Commands:
   cancel-draft <id>       [--email] [--threshold N]  print mailto/nudge/.ics
   export      [--out <path>]  write the ledger file (default: stdout)
   import      <file>      merge a ledger file into the current ledger
+  seed        [--force]    fill the ledger with deterministic demo data
   help        show this text
 
 Global flags:
@@ -438,6 +468,8 @@ export async function dispatch(
       return cmdExport(ctx, req);
     case "import":
       return cmdImport(ctx, req);
+    case "seed":
+      return cmdSeed(ctx, req);
     case "help":
       return cmdHelp(ctx);
     default:
