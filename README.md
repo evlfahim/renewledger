@@ -37,7 +37,7 @@ test/       vitest tests (fake-indexeddb available for store tests).
 
 ## Data model
 
-`src/core/schema.ts` defines the `Subscription` record (schema version 1):
+`src/core/schema.ts` defines the `Subscription` record (schema version 2):
 
 | Field | Type | Notes |
 | --- | --- | --- |
@@ -51,6 +51,8 @@ test/       vitest tests (fake-indexeddb available for store tests).
 | `cancelPath` | string[] | ordered clicks, at least one step |
 | `cancelUrl` | string? | deep link to the cancel page |
 | `cancelMethod` | `self-serve \| email \| chat \| phone \| app-store` | |
+| `proratedRefund` | boolean? | mid-period cancel earns a prorated refund |
+| `keepBenefitUntil` | boolean? | benefit kept until the paid period ends |
 | `status` | `trialing \| active \| expiring \| cancelled-at-period-end \| cancelled \| paused` | |
 | `notes` | string? | free-form |
 | `createdAt` | number | epoch ms |
@@ -59,7 +61,8 @@ test/       vitest tests (fake-indexeddb available for store tests).
 once with field paths, rejects impossible calendar dates, and trims names.
 `StoredSubscription` pairs a payload with a schema `version`; `validateStored`
 runs `migrateRecord` first so the ledger survives upgrades (newer versions are
-rejected, older ones need an explicit migration branch).
+rejected; the v1 → v2 migration fills `proratedRefund` / `keepBenefitUntil`
+from the per-method defaults in `METHOD_DEFAULTS`).
 
 ## Date & money core
 
@@ -98,4 +101,22 @@ text or raw `.eml`) into a `CaptureDraft` without any AI call:
 - Fixtures live in `test/fixtures/` (Netflix confirmation, Acme trial `.eml`,
   GitHub receipt, Spotify annual, weekly base64 `.eml`) and are asserted in
   `test/capture.test.ts`.
+
+## Cancellation path
+
+`src/core/cancelPath.ts` models the exact route out of every subscription:
+
+- `resolveCancelPath(sub)` — turns a `Subscription` into a `ResolvedCancelPath`
+  with the ordered steps, the deep link, the method, the `proratedRefund` and
+  `keepBenefitUntil` flags (falling back to the per-method defaults in
+  `METHOD_DEFAULTS`), a concrete `route` (`deep-link` > `steps` > `contact`),
+  an `actionable` verdict and deterministic numbered `instructions`.
+- `resolveRoute(steps, deepLink, method)` — the route rule on its own: a deep
+  link wins, otherwise self-serve uses the recorded steps, otherwise the user
+  contacts the vendor (email/chat/phone/app-store).
+- `cancelPathSummary(sub)` — a one-line deterministic summary for lists.
+
+The guarantee tested in `test/cancelPath.test.ts`: **every** subscription with
+at least one step resolves to at least one actionable path, for all five
+methods, with and without a deep link.
 

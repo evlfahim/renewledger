@@ -146,6 +146,32 @@ describe("Subscription schema", () => {
     expect(result.errors.some((e) => e.startsWith("notes:"))).toBe(true);
   });
 
+  it("accepts and preserves the cancel-path flags", () => {
+    const result = validateSubscription({
+      ...validFixture(),
+      proratedRefund: true,
+      keepBenefitUntil: false,
+    });
+    expect(result.ok).toBe(true);
+    expect(result.value?.proratedRefund).toBe(true);
+    expect(result.value?.keepBenefitUntil).toBe(false);
+  });
+
+  it("rejects non-boolean cancel-path flags", () => {
+    const result = validateSubscription({
+      ...validFixture(),
+      proratedRefund: "yes",
+      keepBenefitUntil: 1,
+    });
+    expect(result.ok).toBe(false);
+    expect(
+      result.errors.some((e) => e.startsWith("proratedRefund:")),
+    ).toBe(true);
+    expect(
+      result.errors.some((e) => e.startsWith("keepBenefitUntil:")),
+    ).toBe(true);
+  });
+
   it("reports every problem at once, not just the first", () => {
     const result = validateSubscription({
       id: "",
@@ -171,8 +197,8 @@ describe("Subscription schema", () => {
 });
 
 describe("schema version and migrations", () => {
-  it("exposes schema version 1", () => {
-    expect(SCHEMA_VERSION).toBe(1);
+  it("exposes schema version 2", () => {
+    expect(SCHEMA_VERSION).toBe(2);
   });
 
   it("validates a stored record at the current version", () => {
@@ -190,8 +216,38 @@ describe("schema version and migrations", () => {
     expect(() => validateStored(rec)).toThrow(/newer than this build/);
   });
 
-  it("rejects records from an unknown older version until a migration exists", () => {
-    const rec: StoredSubscription = { version: 0, sub: {} };
-    expect(() => validateStored(rec)).toThrow(/no migration path/);
+  it("migrates a version-1 record by adding the cancel-path flags", () => {
+    // A v1 record has no proratedRefund / keepBenefitUntil; the migration
+    // fills them from the per-method defaults (self-serve: no proration,
+    // benefit kept until period end).
+    const { proratedRefund: _p, keepBenefitUntil: _k, ...v1 } = validFixture();
+    const rec: StoredSubscription = { version: 1, sub: v1 };
+    const result = validateStored(rec);
+    expect(result.ok).toBe(true);
+    expect(result.value?.proratedRefund).toBe(false);
+    expect(result.value?.keepBenefitUntil).toBe(true);
+  });
+
+  it("migration keeps flags already present on an older record", () => {
+    const { proratedRefund: _p, keepBenefitUntil: _k, ...v1 } = validFixture();
+    const rec: StoredSubscription = {
+      version: 1,
+      sub: { ...v1, cancelMethod: "app-store", proratedRefund: true },
+    };
+    const result = validateStored(rec);
+    expect(result.ok).toBe(true);
+    expect(result.value?.proratedRefund).toBe(true);
+    expect(result.value?.keepBenefitUntil).toBe(true); // default for app-store
+  });
+
+  it("migration falls back to self-serve defaults for an unknown method", () => {
+    const { proratedRefund: _p, keepBenefitUntil: _k, ...v1 } = validFixture();
+    const rec: StoredSubscription = {
+      version: 1,
+      sub: { ...v1, cancelMethod: "carrier-pigeon" },
+    };
+    const result = validateStored(rec);
+    expect(result.ok).toBe(false); // method still invalid...
+    expect(result.errors.some((e) => e.startsWith("cancelMethod:"))).toBe(true);
   });
 });

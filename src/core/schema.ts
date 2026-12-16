@@ -7,7 +7,7 @@
  */
 
 /** Bumped whenever the on-disk record shape changes; drives migrations. */
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 /** Billing cycle of a subscription. */
 export const CYCLES = ["weekly", "monthly", "yearly"] as const;
@@ -22,6 +22,22 @@ export const CANCEL_METHODS = [
   "app-store",
 ] as const;
 export type CancelMethod = (typeof CANCEL_METHODS)[number];
+
+/**
+ * Sensible defaults for the prorated-refund and keep-benefit-until flags,
+ * used when a record does not carry them (e.g. version-1 records migrated to
+ * version 2, or hand-written fixtures).
+ */
+export const METHOD_DEFAULTS: Record<
+  CancelMethod,
+  { proratedRefund: boolean; keepBenefitUntil: boolean }
+> = {
+  "self-serve": { proratedRefund: false, keepBenefitUntil: true },
+  email: { proratedRefund: true, keepBenefitUntil: true },
+  chat: { proratedRefund: true, keepBenefitUntil: true },
+  phone: { proratedRefund: true, keepBenefitUntil: true },
+  "app-store": { proratedRefund: false, keepBenefitUntil: true },
+};
 
 /** Lifecycle status of a subscription. */
 export const STATUSES = [
@@ -57,6 +73,10 @@ export interface Subscription {
   /** Deep link to the cancellation page, if any. */
   cancelUrl?: string;
   cancelMethod: CancelMethod;
+  /** True when cancelling mid-period earns a prorated refund. */
+  proratedRefund?: boolean;
+  /** True when the benefit is kept until the paid period ends. */
+  keepBenefitUntil?: boolean;
   status: Status;
   /** Free-form notes. */
   notes?: string;
@@ -187,6 +207,24 @@ export function validateSubscription(raw: unknown): ValidationResult {
     errors.push(`cancelMethod: must be one of ${CANCEL_METHODS.join(", ")}`);
   }
 
+  // --- proratedRefund / keepBenefitUntil (optional booleans) ----------
+  let proratedRefund: boolean | undefined;
+  if (r["proratedRefund"] !== undefined) {
+    if (typeof r["proratedRefund"] !== "boolean") {
+      errors.push("proratedRefund: must be a boolean when present");
+    } else {
+      proratedRefund = r["proratedRefund"];
+    }
+  }
+  let keepBenefitUntil: boolean | undefined;
+  if (r["keepBenefitUntil"] !== undefined) {
+    if (typeof r["keepBenefitUntil"] !== "boolean") {
+      errors.push("keepBenefitUntil: must be a boolean when present");
+    } else {
+      keepBenefitUntil = r["keepBenefitUntil"];
+    }
+  }
+
   // --- status ---------------------------------------------------------
   if (!oneOf(STATUSES, r["status"])) {
     errors.push(`status: must be one of ${STATUSES.join(", ")}`);
@@ -223,6 +261,8 @@ export function validateSubscription(raw: unknown): ValidationResult {
   };
   if (trialEndsAt !== undefined) value.trialEndsAt = trialEndsAt;
   if (cancelUrl !== undefined) value.cancelUrl = cancelUrl;
+  if (proratedRefund !== undefined) value.proratedRefund = proratedRefund;
+  if (keepBenefitUntil !== undefined) value.keepBenefitUntil = keepBenefitUntil;
   if (notes !== undefined) value.notes = notes;
 
   return { ok: true, value, errors };
@@ -231,30 +271,41 @@ export function validateSubscription(raw: unknown): ValidationResult {
 /**
  * Bring a stored record up to `SCHEMA_VERSION`.
  *
- * Version 1 is the baseline. Future versions add `case (v) { ... }` branches
- * that transform `rec.sub` before validation; unknown future versions are
- * rejected rather than silently mangled.
+ * - Version 1 -> 2: records gained the `proratedRefund` and
+ *   `keepBenefitUntil` flags. Older records get the per-method defaults from
+ *   `METHOD_DEFAULTS` so every stored subscription keeps resolving to an
+ *   actionable cancel path.
+ * - Unknown future versions are rejected rather than silently mangled.
  */
 export function migrateRecord(rec: StoredSubscription): Record<string, unknown> {
   const sub = rec.sub;
   const version = rec.version;
 
-  switch (version) {
-    case SCHEMA_VERSION:
-      break;
-    default:
-      if (version > SCHEMA_VERSION) {
-        throw new Error(
-          `stored record has schema version ${version}, newer than this build (${SCHEMA_VERSION})`,
-        );
-      }
-      // version < SCHEMA_VERSION: fall through to future migrations here.
-      throw new Error(
-        `no migration path from schema version ${version} to ${SCHEMA_VERSION}`,
-      );
+  if (version > SCHEMA_VERSION) {
+    throw new Error(
+      `stored record has schema version ${version}, newer than this build (${SCHEMA_VERSION})`,
+    );
   }
 
-  return sub;
+  let migrated: Record<string, unknown> = sub;
+
+  // v1 -> v2: add the cancel-path flags with per-method defaults.
+  if (version < 2) {
+    const method = migrated["cancelMethod"];
+    const defaults =
+      typeof method === "string" &&
+      (CANCEL_METHODS as readonly string[]).includes(method)
+        ? METHOD_DEFAULTS[method as CancelMethod]
+        : METHOD_DEFAULTS["self-serve"];
+    migrated = {
+      ...migrated,
+      proratedRefund: migrated["proratedRefund"] ?? defaults.proratedRefund,
+      keepBenefitUntil:
+        migrated["keepBenefitUntil"] ?? defaults.keepBenefitUntil,
+    };
+  }
+
+  return migrated;
 }
 
 /** Validate a stored record: migrate first, then validate the payload. */
