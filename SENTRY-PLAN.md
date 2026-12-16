@@ -34,7 +34,7 @@ Ship `@renewledger/core` as a DOM-free ESM package containing the schema, date/m
 
 ## Steps
 - [x] 1. Scaffold the repo: npm init, TypeScript, vitest, tsup, eslint, `src/core` and `src/ui`, plus `test`/`typecheck`/`verify` scripts, and land one smoke test — `npm test` green
-- [ ] 2. Define the Subscription schema (name, price, currency, cycle, nextRenewal, trialEndsAt, cancelPath, cancelUrl, cancelMethod, status, notes) with hand-rolled validators and a schema version — test valid and invalid fixtures
+- [x] 2. Define the Subscription schema (name, price, currency, cycle, nextRenewal, trialEndsAt, cancelPath, cancelUrl, cancelMethod, status, notes) with hand-rolled validators and a schema version — test valid and invalid fixtures
 - [ ] 3. Implement the date/money core: cycle expansion, next-renewal projection from a fixed anchor, trial end, monthly and yearly cost, currency normalization from a local rate table — test with an injected clock and 6 fixtures
 - [ ] 4. Implement the lifecycle state machine (trialing → active → expiring → cancelled-at-period-end → cancelled/paused) and `daysUntilDecision` — test every transition including leap-month and annual edges
 - [ ] 5. Build the inbox capture parser: rule-based extraction of merchant, amount, currency, trial end and renewal date from pasted confirmation text or .eml — test against 5 checked-in fixtures
