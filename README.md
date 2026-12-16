@@ -120,3 +120,28 @@ The guarantee tested in `test/cancelPath.test.ts`: **every** subscription with
 at least one step resolves to at least one actionable path, for all five
 methods, with and without a deep link.
 
+
+## Cancel-action generator
+
+`src/core/cancelAction.ts` turns a subscription into its terminal state — an
+action, not a chart. All three artifacts are deterministic functions of the
+subscription plus an injected `Clock`:
+
+- `buildCancelMailto(sub, email)` — a prefilled `mailto:` URL to the vendor
+  with subject `Cancel <name> subscription` and the nudge text as the body,
+  percent-encoded.
+- `buildNudgeText(sub)` — copyable nudge text: the ask, the price, the next
+  renewal, the trial end (when trialing), the prorated-refund and
+  keep-benefit-until flags, and the numbered cancel instructions from the
+  resolved cancel path.
+- `buildIcsReminder(sub, clock, thresholdDays?)` — a full `.ics` file (RFC
+  5545 VEVENT, CRLF line endings, 75-octet folding, escaped text values) with
+  an all-day reminder on the decision date (trial end or renewal minus
+  `thresholdDays`, default 7; terminal states fall back to the next renewal).
+  `DTSTAMP` comes from the injected clock, so output is fully deterministic.
+- `buildCancelActions(sub, { clock, email, thresholdDays? })` — bundles all
+  three plus a suggested `icsFileName` (`renewledger-<id>.ics`).
+
+`test/cancelAction.test.ts` asserts the exact byte-for-byte output of the
+mailto, the nudge text and the .ics file, including folding, escaping, the
+decision-date rule and determinism across runs.

@@ -25,6 +25,7 @@ export * from "./money.js";
 export * from "./lifecycle.js";
 export * from "./capture.js";
 export * from "./cancelPath.js";
+export * from "./cancelAction.js";
 
 /**
  * The smoke-test primitive: how many days remain until `deadline`
