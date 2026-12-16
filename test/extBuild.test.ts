@@ -83,6 +83,10 @@ describe("npm run build:ext", () => {
     // (daysUntilDecision, resolveCancelPath) must appear in the output.
     expect(mainJs).toContain("daysUntilDecision");
     expect(mainJs).toContain("resolveCancelPath");
+    // The popup wires the core to Dexie: the store adapter and the view model
+    // must be part of the bundle, not just the core functions.
+    expect(mainJs).toContain("DexieLedgerStore");
+    expect(mainJs).toContain("popupView");
   });
 
   it("the tsup-only build into a temp dir produces the same bundles", async () => {
