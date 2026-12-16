@@ -197,8 +197,8 @@ describe("Subscription schema", () => {
 });
 
 describe("schema version and migrations", () => {
-  it("exposes schema version 2", () => {
-    expect(SCHEMA_VERSION).toBe(2);
+  it("exposes schema version 3", () => {
+    expect(SCHEMA_VERSION).toBe(3);
   });
 
   it("validates a stored record at the current version", () => {

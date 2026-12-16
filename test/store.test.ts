@@ -206,8 +206,8 @@ describe("JsonFileLedgerStore file details", () => {
       version: number;
       subs: Record<string, { version: number; sub: { id: string } }>;
     };
-    expect(raw.version).toBe(2);
-    expect(raw.subs["disk"]?.version).toBe(2);
+    expect(raw.version).toBe(3);
+    expect(raw.subs["disk"]?.version).toBe(3);
     expect(raw.subs["disk"]?.sub["id"]).toBe("disk");
   });
 

@@ -83,6 +83,9 @@ export function applyEvent(
  * The date a decision is due: `thresholdDays` before the trial end (when the
  * subscription is trialing) or before the next renewal. `null` for terminal
  * states where no decision remains (cancelled, paused, cancelled-at-period-end).
+ *
+ * When the subscription carries its own `reminderThresholdDays`, that value
+ * wins over the passed-in `thresholdDays`.
  */
 export function decisionDate(
   sub: Subscription,
@@ -91,13 +94,14 @@ export function decisionDate(
   if (sub.status === "cancelled" || sub.status === "paused") return null;
   if (sub.status === "cancelled-at-period-end") return null;
 
+  const effective = sub.reminderThresholdDays ?? thresholdDays;
   const target: IsoDate | undefined =
     sub.status === "trialing" && sub.trialEndsAt !== undefined
       ? sub.trialEndsAt
       : sub.nextRenewal;
   if (target === undefined) return null;
 
-  const t = parseIsoDate(target) - thresholdDays * 86_400_000;
+  const t = parseIsoDate(target) - effective * 86_400_000;
   return toIsoDate(t);
 }
 

@@ -122,6 +122,8 @@ export interface DetailView {
   monthly: number;
   /** Normalized yearly cost. */
   yearly: number;
+  /** The effective reminder threshold for this sub (own value or the default). */
+  thresholdDays: number;
 }
 
 /** Build the detail view for one subscription. */
@@ -137,7 +139,45 @@ export function detailView(
     daysUntilTrialEnd: daysUntilTrialEnd(sub.trialEndsAt, clock),
     monthly: monthlyCost(sub.price, sub.cycle),
     yearly: yearlyCost(sub.price, sub.cycle),
+    thresholdDays: effectiveThreshold(sub, thresholdDays),
   };
+}
+
+/**
+ * The reminder threshold that actually applies to a subscription: its own
+ * `reminderThresholdDays` when set, otherwise the app-wide default.
+ */
+export function effectiveThreshold(
+  sub: Subscription,
+  defaultDays: number = DEFAULT_THRESHOLD_DAYS,
+): number {
+  return sub.reminderThresholdDays ?? defaultDays;
+}
+
+/**
+ * Set (or clear, with `undefined`) a subscription's reminder threshold.
+ * Non-mutating; returns a new subscription.
+ */
+export function setThreshold(
+  sub: Subscription,
+  days: number | undefined,
+): Subscription {
+  const next: Subscription = { ...sub };
+  if (days === undefined) delete next.reminderThresholdDays;
+  else next.reminderThresholdDays = days;
+  return next;
+}
+
+/** The threshold choices the per-subscription editor offers. */
+export const THRESHOLD_CHOICES: readonly number[] = [1, 3, 7, 14, 30];
+
+/**
+ * Format a threshold for display: `7 days before renewal` or, for 0,
+ * `on the renewal date`.
+ */
+export function formatThreshold(days: number): string {
+  if (days === 0) return "on the renewal date";
+  return `${days} day${days === 1 ? "" : "s"} before renewal`;
 }
 
 /**

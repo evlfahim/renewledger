@@ -7,7 +7,7 @@
  */
 
 /** Bumped whenever the on-disk record shape changes; drives migrations. */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 /** Billing cycle of a subscription. */
 export const CYCLES = ["weekly", "monthly", "yearly"] as const;
@@ -82,6 +82,11 @@ export interface Subscription {
   notes?: string;
   /** When the record was first captured (epoch ms). */
   createdAt: number;
+  /**
+   * Per-subscription reminder threshold: how many days before the decision
+   * date the reminder fires. `undefined` means "use the app default".
+   */
+  reminderThresholdDays?: number;
 }
 
 /** A subscription as stored: a possibly-older record plus its schema version. */
@@ -245,6 +250,24 @@ export function validateSubscription(raw: unknown): ValidationResult {
     errors.push("createdAt: must be a finite number (epoch ms)");
   }
 
+  // --- reminderThresholdDays (optional integer >= 0) -------------------
+  let reminderThresholdDays: number | undefined;
+  if (r["reminderThresholdDays"] !== undefined) {
+    const v = r["reminderThresholdDays"];
+    if (
+      typeof v !== "number" ||
+      !Number.isInteger(v) ||
+      v < 0 ||
+      !Number.isFinite(v)
+    ) {
+      errors.push(
+        "reminderThresholdDays: must be a non-negative integer when present",
+      );
+    } else {
+      reminderThresholdDays = v;
+    }
+  }
+
   if (errors.length > 0) return { ok: false, errors };
 
   const value: Subscription = {
@@ -264,6 +287,9 @@ export function validateSubscription(raw: unknown): ValidationResult {
   if (proratedRefund !== undefined) value.proratedRefund = proratedRefund;
   if (keepBenefitUntil !== undefined) value.keepBenefitUntil = keepBenefitUntil;
   if (notes !== undefined) value.notes = notes;
+  if (reminderThresholdDays !== undefined) {
+    value.reminderThresholdDays = reminderThresholdDays;
+  }
 
   return { ok: true, value, errors };
 }
@@ -275,6 +301,9 @@ export function validateSubscription(raw: unknown): ValidationResult {
  *   `keepBenefitUntil` flags. Older records get the per-method defaults from
  *   `METHOD_DEFAULTS` so every stored subscription keeps resolving to an
  *   actionable cancel path.
+ * - Version 2 -> 3: records gained the per-subscription
+ *   `reminderThresholdDays`. Older records simply lack it (the app default
+ *   applies), so the migration is a no-op beyond the version bump.
  * - Unknown future versions are rejected rather than silently mangled.
  */
 export function migrateRecord(rec: StoredSubscription): Record<string, unknown> {
@@ -304,6 +333,9 @@ export function migrateRecord(rec: StoredSubscription): Record<string, unknown> 
         migrated["keepBenefitUntil"] ?? defaults.keepBenefitUntil,
     };
   }
+
+  // v2 -> v3: `reminderThresholdDays` is optional; absent means the app
+  // default, so there is nothing to backfill.
 
   return migrated;
 }

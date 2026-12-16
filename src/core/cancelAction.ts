@@ -132,8 +132,9 @@ export function icsFileName(sub: Subscription): string {
 
 /**
  * The reminder date for the .ics file: the decision date (trial end or
- * renewal, minus `thresholdDays`) or, for terminal states with no decision
- * left, the next renewal date.
+ * renewal, minus the effective threshold — the subscription's own
+ * `reminderThresholdDays` when set, otherwise `thresholdDays`) or, for
+ * terminal states with no decision left, the next renewal date.
  */
 export function reminderDate(
   sub: Subscription,

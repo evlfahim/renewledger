@@ -15,7 +15,6 @@ import { Fragment, h } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
 
 import {
-  buildCancelActions,
   type Clock,
   type Subscription,
 } from "../core/index.js";
@@ -26,15 +25,20 @@ import {
   detailView,
   formatCountdown,
   formatMoney,
+  formatThreshold,
   loadLedgerView,
+  THRESHOLD_CHOICES,
   type BurnTotals,
   type DetailView,
   type LedgerRow,
 } from "./view.js";
+import {
+  cancelActionsFor,
+  setReminderThreshold,
+  toggleCancelAtPeriodEnd,
+  undoCancelAtPeriodEnd,
+} from "./cancel.js";
 import { CapturePane } from "./capturePane.js";
-
-/** The vendor email used for the prefilled cancel mailto. */
-const VENDOR_EMAIL = "support@renewledger.local";
 
 /** App-wide state: the loaded rows plus the burn totals. */
 interface LedgerState {
@@ -176,21 +180,20 @@ function SubList(props: LedgerProps & { rows: LedgerRow[] }) {
 function DetailPane(props: {
   detail: DetailView;
   clock: Clock;
-  thresholdDays: number;
+  store: LedgerStore;
   onEdit: () => void;
+  onChanged: () => void;
 }) {
   const { detail } = props;
   const sub = detail.sub;
   const actions = useMemo(
-    () =>
-      buildCancelActions(sub, {
-        clock: props.clock,
-        email: VENDOR_EMAIL,
-        thresholdDays: props.thresholdDays,
-      }),
-    [sub, props.clock, props.thresholdDays],
+    () => cancelActionsFor(sub, props.clock),
+    [sub, props.clock],
   );
   const [copied, setCopied] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [undoStatus, setUndoStatus] = useState<string | null>(null);
+  const [thresholdError, setThresholdError] = useState<string | null>(null);
 
   const copyNudge = () => {
     void navigator.clipboard?.writeText(actions.nudge).then(
@@ -201,6 +204,54 @@ function DetailPane(props: {
       () => undefined,
     );
   };
+
+  const toggleCancel = () => {
+    setBusy(true);
+    setUndoStatus(null);
+    setThresholdError(null);
+    void toggleCancelAtPeriodEnd(props.store, sub).then(
+      (result) => {
+        setBusy(false);
+        if (result.cancelled) {
+          setUndoStatus(result.previousStatus);
+        } else {
+          setUndoStatus(null);
+        }
+        props.onChanged();
+      },
+      (err: Error) => {
+        setBusy(false);
+        setThresholdError(err.message);
+      },
+    );
+  };
+
+  const undoCancel = () => {
+    if (undoStatus === null) return;
+    setBusy(true);
+    void undoCancelAtPeriodEnd(props.store, sub, undoStatus as never).then(
+      () => {
+        setBusy(false);
+        setUndoStatus(null);
+        props.onChanged();
+      },
+      (err: Error) => {
+        setBusy(false);
+        setThresholdError(err.message);
+      },
+    );
+  };
+
+  const changeThreshold = (value: string) => {
+    setThresholdError(null);
+    const days = value === "" ? undefined : Number(value);
+    void setReminderThreshold(props.store, sub, days).then(
+      () => props.onChanged(),
+      (err: Error) => setThresholdError(err.message),
+    );
+  };
+
+  const isCancelledAtPeriodEnd = sub.status === "cancelled-at-period-end";
 
   return h(
     "section",
@@ -256,8 +307,62 @@ function DetailPane(props: {
         { class: "action", onClick: copyNudge },
         copied ? "Copied!" : "Copy nudge text",
       ),
+      h(
+        "button",
+        {
+          class: `action${isCancelledAtPeriodEnd ? " toggled" : ""}`,
+          disabled: busy,
+          onClick: toggleCancel,
+          "aria-pressed": isCancelledAtPeriodEnd,
+        },
+        isCancelledAtPeriodEnd
+          ? "Cancel at period end ✓"
+          : "Cancel at period end",
+      ),
       h("button", { class: "action secondary", onClick: props.onEdit }, "Edit"),
     ),
+    undoStatus !== null
+      ? h(
+          "div",
+          { class: "undo-bar", role: "status" },
+          h("span", null, `Cancelled at period end — benefit kept until ${sub.nextRenewal}.`),
+          h(
+            "button",
+            { class: "undo-btn", disabled: busy, onClick: undoCancel },
+            "Undo",
+          ),
+        )
+      : null,
+    h(
+      "div",
+      { class: "threshold-row" },
+      h("label", { class: "threshold-label" },
+        h("span", null, "Reminder"),
+        h(
+          "select",
+          {
+            value: sub.reminderThresholdDays !== undefined
+              ? String(sub.reminderThresholdDays)
+              : "",
+            disabled: busy,
+            onChange: (e: Event) =>
+              changeThreshold((e.target as HTMLSelectElement).value),
+          },
+          h("option", { value: "" }, `default (${formatThreshold(DEFAULT_THRESHOLD_DAYS)})`),
+          ...THRESHOLD_CHOICES.map((days) =>
+            h("option", { value: String(days), key: days }, formatThreshold(days)),
+          ),
+        ),
+      ),
+      h(
+        "span",
+        { class: "threshold-note" },
+        sub.reminderThresholdDays !== undefined
+          ? `This sub reminds ${formatThreshold(sub.reminderThresholdDays)}.`
+          : `Using the app default: ${formatThreshold(DEFAULT_THRESHOLD_DAYS)}.`,
+      ),
+    ),
+    thresholdError !== null ? h("p", { class: "field-error" }, thresholdError) : null,
     sub.notes !== undefined ? h("p", { class: "notes" }, sub.notes) : null,
   );
 }
@@ -360,8 +465,9 @@ export function App(props: { store: LedgerStore; clock?: Clock }) {
                 : h(DetailPane, {
                     detail,
                     clock,
-                    thresholdDays,
+                    store: props.store,
                     onEdit: () => openEdit(detail.sub.id),
+                    onChanged: reload,
                   }),
             ),
           ),

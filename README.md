@@ -41,7 +41,7 @@ test/       vitest tests (fake-indexeddb available for store tests).
 
 ## Data model
 
-`src/core/schema.ts` defines the `Subscription` record (schema version 2):
+`src/core/schema.ts` defines the `Subscription` record (schema version 3):
 
 | Field | Type | Notes |
 | --- | --- | --- |
@@ -60,13 +60,15 @@ test/       vitest tests (fake-indexeddb available for store tests).
 | `status` | `trialing \| active \| expiring \| cancelled-at-period-end \| cancelled \| paused` | |
 | `notes` | string? | free-form |
 | `createdAt` | number | epoch ms |
+| `reminderThresholdDays` | number? | per-subscription reminder threshold (days before the decision date); absent means the app default |
 
 `validateSubscription(raw)` is hand-rolled: it reports **every** problem at
 once with field paths, rejects impossible calendar dates, and trims names.
 `StoredSubscription` pairs a payload with a schema `version`; `validateStored`
 runs `migrateRecord` first so the ledger survives upgrades (newer versions are
 rejected; the v1 → v2 migration fills `proratedRefund` / `keepBenefitUntil`
-from the per-method defaults in `METHOD_DEFAULTS`).
+from the per-method defaults in `METHOD_DEFAULTS`; v2 → v3 adds the optional
+`reminderThresholdDays`, which needs no backfill).
 
 ## Date & money core
 
@@ -239,3 +241,24 @@ The UI imports only `src/store/browser.ts` (the browser-safe store surface),
 so the Node JSON-file adapter never enters the browser bundle. All view-model
 logic is tested in `test/ui.test.ts` against a fake clock and an in-memory
 Dexie store.
+
+## Cancel UI
+
+The detail pane ends in the cancel action, never a chart. The view model lives
+in `src/ui/cancel.ts` (DOM-free, tested in `test/cancelUi.test.ts`):
+
+- **One-click mailto** — a prefilled `mailto:` to the vendor with the cancel
+  subject and the nudge text as the body (`cancelActionsFor` /
+  `buildCancelActions` from the core).
+- **Copy nudge** — the same nudge text (price, renewal, flags and the numbered
+  cancel instructions) copied to the clipboard with a "Copied!" confirmation.
+- **"Cancel at period end" toggle with undo** — `toggleCancelAtPeriodEnd`
+  moves a live sub (trialing/active/expiring) to `cancelled-at-period-end`
+  through the lifecycle state machine's `cancel-requested` event and shows an
+  undo bar; the toggle (or the Undo button, `undoCancelAtPeriodEnd`) restores
+  the previous status.
+- **Per-subscription reminder threshold** — a select in the detail pane
+  (`setReminderThreshold`) overrides the app-wide default per subscription;
+  the core's `decisionDate` prefers `sub.reminderThresholdDays` when set, so
+  countdowns, the banner and the .ics reminder all follow the sub's own
+  threshold. Clearing the select falls back to the default.

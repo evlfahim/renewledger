@@ -85,7 +85,7 @@ export function hydrateRecord(rec: StoredSubscription): Subscription {
 
 /** Wrap a raw record for storage at the current schema version. */
 export function toStored(sub: Subscription): StoredSubscription {
-  return { version: 2, sub: { ...sub } };
+  return { version: 3, sub: { ...sub } };
 }
 
 // ---------------------------------------------------------------------------
@@ -134,7 +134,7 @@ export class JsonFileLedgerStore implements LedgerStore {
       raw = "";
     }
     if (raw.trim() === "") {
-      this.#file = { version: 2, subs: {} };
+      this.#file = { version: 3, subs: {} };
       await this.#persist();
       return;
     }
@@ -153,12 +153,12 @@ export class JsonFileLedgerStore implements LedgerStore {
         `ledger file ${this.#path} is missing version or subs`,
       );
     }
-    if (env["version"] > 2) {
+    if (env["version"] > 3) {
       throw new LedgerStoreError(
-        `ledger file has version ${env["version"]}, newer than this build (2)`,
+        `ledger file has version ${env["version"]}, newer than this build (3)`,
       );
     }
-    this.#file = { version: 2, subs: { ...env["subs"] } };
+    this.#file = { version: 3, subs: { ...env["subs"] } };
   }
 
   async close(): Promise<void> {
