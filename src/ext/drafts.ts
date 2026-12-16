@@ -147,12 +147,12 @@ export function defaultNextRenewal(now: number): string {
 export async function confirmDraft(
   store: {
     put(sub: Subscription): Promise<void>;
-    remove(id: string): Promise<boolean>;
+    removeDraft(id: string): Promise<boolean>;
   },
   draft: PendingDraft,
 ): Promise<Subscription> {
   await store.put(draft.sub);
-  await store.remove(draft.id);
+  await store.removeDraft(draft.id);
   return draft.sub;
 }
 
@@ -160,8 +160,8 @@ export async function confirmDraft(
  * Discard a pending draft. Returns true when a draft was removed.
  */
 export async function discardDraft(
-  store: { remove(id: string): Promise<boolean> },
+  store: { removeDraft(id: string): Promise<boolean> },
   id: string,
 ): Promise<boolean> {
-  return store.remove(id);
+  return store.removeDraft(id);
 }

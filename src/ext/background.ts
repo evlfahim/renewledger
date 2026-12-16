@@ -14,7 +14,7 @@
  * typechecks without `@types/chrome`.
  */
 
-import { systemClock, type Subscription } from "../core/index.js";
+import { systemClock, type Clock, type Subscription } from "../core/index.js";
 import { draftFromBillingPage, type PendingDraft } from "../ext/drafts.js";
 import { siteDomain } from "../ext/site.js";
 import { DexieLedgerStore } from "../store/dexie.js";
@@ -76,7 +76,7 @@ const chrome = (globalThis as unknown as { chrome?: BackgroundChrome }).chrome;
 export async function handleCapture(
   url: string,
   store: DexieLedgerStore,
-  clock: { now(): number } = systemClock,
+  clock: Clock = systemClock,
 ): Promise<CaptureResponse> {
   if (typeof url !== "string" || url.trim() === "") {
     return { ok: false, error: "capture: empty page URL" };
@@ -90,8 +90,7 @@ export async function handleCapture(
       : subs.find((sub) => subMatchesDomain(sub, domain));
   const draft = draftFromBillingPage(url, {
     clock,
-    sub: match,
-    name: match?.name,
+    ...(match === undefined ? {} : { sub: match, name: match.name }),
   });
   await store.putDraft(draft);
   return { ok: true, draft };

@@ -43,6 +43,7 @@ function makeSub(overrides: Partial<Subscription> = {}): Subscription {
     nextRenewal: "2026-01-15",
     cancelPath: ["Account", "Cancel Plan"],
     cancelMethod: "self-serve",
+    cancelUrl: "https://www.netflix.com/account",
     status: "active",
     createdAt: Date.UTC(2026, 0, 1),
     ...overrides,
@@ -112,13 +113,13 @@ describe("draftFromBillingPage", () => {
     expect(draft.sub.name).toBe("Netflix");
     expect(draft.sub.price).toBe(15.49);
     // The existing cancelUrl wins; the page URL is still recorded as provenance.
-    expect(draft.sub.cancelUrl).toBeUndefined();
+    expect(draft.sub.cancelUrl).toBe("https://www.netflix.com/account");
     expect(draft.pageUrl).toBe("https://www.netflix.com/account?tab=plans#cancel");
     expect(draft.sub.notes).toBe("site: netflix.com");
   });
 
   it("records the page URL as cancelUrl when the sub has none", () => {
-    const bare = makeSub({ id: "sub-bare", cancelUrl: undefined });
+    const bare = makeSub({ id: "sub-bare", cancelUrl: "" });
     const draft = draftFromBillingPage("https://acme.com/billing", {
       clock,
       sub: bare,

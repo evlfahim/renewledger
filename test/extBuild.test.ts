@@ -15,6 +15,19 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const ROOT = join(import.meta.dirname, "..");
 
+/**
+ * The shared chunk the background worker imports (tsup splits code common to
+ * the popup and the worker into `chunk.js`). Returns its contents, or "" when
+ * no chunk exists.
+ */
+async function readChunk(ext: string): Promise<string> {
+  try {
+    return await readFile(join(ext, "chunk.js"), "utf8");
+  } catch {
+    return "";
+  }
+}
+
 let tempDir: string;
 
 beforeAll(async () => {
@@ -70,14 +83,20 @@ describe("npm run build:ext", () => {
     expect(mainJs).toMatch(/export\s*\{|import\s/); // ESM
     expect(mainJs).not.toMatch(/module\.exports/);
     const backgroundJs = await readFile(join(ext, "background.js"), "utf8");
-    expect(backgroundJs).toContain("chrome.runtime.onInstalled");
+  // The worker's chrome wiring may live in background.js or in the shared
+  // chunk it imports; assert across both.
+  const workerJs = backgroundJs + (await readChunk(ext));
+    expect(workerJs).toContain("chrome.runtime.onInstalled");
     // Step 16: the worker handles the popup's capture message and stores the
     // pending draft; the popup sends it.
-    expect(backgroundJs).toContain("chrome.runtime.onMessage");
-    expect(backgroundJs).toContain("capture-billing-page");
-    expect(backgroundJs).toContain("putDraft");
-    expect(mainJs).toContain("capture-billing-page");
-    expect(mainJs).toContain("sendMessage");
+    expect(workerJs).toContain("chrome.runtime.onMessage");
+    expect(workerJs).toContain("capture-billing-page");
+    expect(workerJs).toContain("putDraft");
+    // The popup sends the capture message; the constant may live in the
+    // shared chunk, so assert across both bundles.
+    const popupJs = mainJs + (await readChunk(ext));
+    expect(popupJs).toContain("capture-billing-page");
+    expect(popupJs).toContain("sendMessage");
 
     // --- static assets copied ---------------------------------------------
     const css = await readFile(join(ext, "popup.css"), "utf8");
