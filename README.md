@@ -35,10 +35,37 @@ src/ui/     Preact UI; only ever a consumer of the core.
 test/       vitest tests (fake-indexeddb available for store tests).
 ```
 
+## Data model
+
+`src/core/schema.ts` defines the `Subscription` record (schema version 1):
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `id` | string | stable, non-empty |
+| `name` | string | merchant / product name |
+| `price` | number | per cycle, >= 0 |
+| `currency` | string | ISO-4217, uppercase (e.g. `USD`) |
+| `cycle` | `weekly \| monthly \| yearly` | |
+| `nextRenewal` | `YYYY-MM-DD` | next renewal date |
+| `trialEndsAt` | `YYYY-MM-DD`? | absent when there is no trial |
+| `cancelPath` | string[] | ordered clicks, at least one step |
+| `cancelUrl` | string? | deep link to the cancel page |
+| `cancelMethod` | `self-serve \| email \| chat \| phone \| app-store` | |
+| `status` | `trialing \| active \| expiring \| cancelled-at-period-end \| cancelled \| paused` | |
+| `notes` | string? | free-form |
+| `createdAt` | number | epoch ms |
+
+`validateSubscription(raw)` is hand-rolled: it reports **every** problem at
+once with field paths, rejects impossible calendar dates, and trims names.
+`StoredSubscription` pairs a payload with a schema `version`; `validateStored`
+runs `migrateRecord` first so the ledger survives upgrades (newer versions are
+rejected, older ones need an explicit migration branch).
+
 ## Status
 
-Step 1 of the plan is landed: repo scaffold, TypeScript strict config, vitest,
-tsup, eslint, `src/core` + `src/ui` boundary, and a smoke test proving the
-injected-clock pattern. The schema, date/money core, lifecycle state machine,
-capture parser, cancel actions, persistence adapters, UI and CLI follow in
-later steps.
+Step 1: repo scaffold, TypeScript strict config, vitest, tsup, eslint,
+`src/core` + `src/ui` boundary, and a smoke test proving the injected-clock
+pattern. Step 2: the Subscription schema with hand-rolled validators,
+schema version and migration scaffolding — tested with valid and invalid
+fixtures. The date/money core, lifecycle state machine, capture parser,
+cancel actions, persistence adapters, UI and CLI follow in later steps.

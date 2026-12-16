@@ -20,6 +20,8 @@ export function daysBetween(from: number, to: number): number {
   return Math.floor((to - from) / 86_400_000);
 }
 
+export * from "./schema.js";
+
 /**
  * The smoke-test primitive: how many days remain until `deadline`
  * as seen by `clock`. Negative when the deadline has passed.
