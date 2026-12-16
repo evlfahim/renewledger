@@ -47,7 +47,9 @@ describe("popupView", () => {
   const hulu = makeSub({
     id: "sub-hulu",
     name: "Hulu",
-    cancelUrl: "https://www.hulu.com/account",
+    // Hulu is billed through Netflix's bundle page, so it lives on the
+    // netflix.com site — the test page is a netflix.com URL.
+    cancelUrl: "https://www.netflix.com/account/hulu",
     nextRenewal: "2026-01-14", // decision 2026-01-07 -> 3 days overdue
   });
   const spotify = makeSub({

@@ -60,7 +60,7 @@ async function main() {
     throw new Error("build:ext: manifest.json is not manifest_version 3");
   }
 
-  console.log(`build:ext: dist/ext is ready (load it unpacked from ${OUT})`);
+  console.warn(`build:ext: dist/ext is ready (load it unpacked from ${OUT})`);
 }
 
 await main();

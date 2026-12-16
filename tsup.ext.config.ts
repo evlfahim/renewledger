@@ -13,4 +13,11 @@ export default defineConfig({
   sourcemap: true,
   target: "es2022",
   outDir: "dist/ext",
+  // Deterministic chunk names: tsup's default hashes chunk filenames from
+  // content, which makes two builds of identical input disagree when the
+  // build order differs. Fixed names keep `dist/ext` byte-identical across
+  // builds (asserted by test/extBuild.test.ts).
+  esbuildOptions: (options) => {
+    options.chunkNames = "[name]";
+  },
 });

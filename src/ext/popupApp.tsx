@@ -11,9 +11,6 @@
 import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
-import { render } from "preact";
-import { useEffect, useState } from "preact/hooks";
-
 import { resolveCancelPath, type Subscription } from "../core/index.js";
 import { DexieLedgerStore } from "../store/dexie.js";
 import { attachBillingPage } from "./site.js";
