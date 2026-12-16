@@ -46,6 +46,9 @@ Ship `@renewledger/core` as a DOM-free ESM package containing the schema, date/m
 - [x] 11. Build the capture UI: paste or drop an email → parsed draft with highlighted fields → edit → save, showing confidence and missing fields inline
 - [x] 12. Build the cancel UI: one-click mailto, copy nudge, 'cancel at period end' toggle with undo, and a per-subscription reminder threshold
 - [x] 13. Add the `renewctl` CLI: add, list, due, capture <file>, cancel-draft, export/import — verify with a scripted end-to-end run against a temp ledger file
-- [ ] 14. Scaffold the MV3 extension reusing core: popup listing subs due within N days on the current site plus a 'capture this billing page' action — verify `npm run build:ext` emits a loadable `dist/ext`
-- [ ] 15. Harden: full suite, typecheck and lint green, remove scratch files, add a seed-demo-data command, and make `npm run verify` run everything
-- [ ] 16. Write the README: how to run, the data model, a capture-and-cancel walkthrough, and how to reuse `@renewledger/core` as a plugin (extension, CLI or editor plugin) via the store/clock/mail adapters
+- [ ] 14. Fix `siteDomain` in `src/ext/site.ts` so that single-label TLDs like `com` return the last two labels (e.g. `billing.hulu.com` → `hulu.com`), while multi-label suffixes like `co.uk` still return three labels; verify with `npx vitest run test/extSite.test.ts` — all tests green
+- [ ] 15. Wire the popup view model to the core: load subscriptions from Dexie, filter by current site domain and N-day threshold, render the list in the popup HTML/JS; verify `npm run build:ext` emits a loadable `dist/ext` with `manifest.json`, popup assets, and background script
+- [ ] 16. Add the 'capture this billing page' action in the popup: a button that sends the current tab URL to the background service worker, which stores it as a pending capture draft; verify the action works end-to-end by loading `dist/ext` in Chrome and clicking the button
+- [ ] 17. Add a step-14 entry to `SENTRY-LOG.md`, run `npm run verify` (full suite + typecheck + lint + builds) green, and commit the finished step
+- [ ] 18. Harden: full suite, typecheck and lint green, remove scratch files, add a seed-demo-data command, and make `npm run verify` run everything
+- [ ] 19. Write the README: how to run, the data model, a capture-and-cancel walkthrough, and how to reuse `@renewledger/core` as a plugin (extension, CLI or editor plugin) via the store/clock/mail adapters
