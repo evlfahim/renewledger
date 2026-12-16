@@ -18,5 +18,5 @@
     "noEmit": true,
     "types": ["vitest/globals"]
   },
-  "include": ["src", "test", "eslint.config.js", "tsup.config.ts", "vitest.config.ts"]
+  "include": ["src", "test", "eslint.config.js", "tsup.config.ts", "tsup.ext.config.ts", "vitest.config.ts"]
 }

@@ -23,6 +23,14 @@ export default tseslint.config(
     },
   },
   {
+    // The MV3 extension: chrome.* globals are available in the popup and the
+    // service worker.
+    files: ["src/ext/**/*.ts", "src/ext/**/*.tsx"],
+    languageOptions: {
+      globals: { chrome: "readonly" },
+    },
+  },
+  {
     // The core/UI boundary: src/core is DOM-free and adapter-agnostic.
     // It may not reference browser globals nor import the UI or store layers.
     files: ["src/core/**/*.ts"],

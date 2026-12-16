@@ -1,0 +1,123 @@
+/* The MV3 popup: a compact, action-oriented list. */
+
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff;
+  --fg: #1a1a2e;
+  --muted: #6b7280;
+  --accent: #2563eb;
+  --due: #dc2626;
+  --border: #e5e7eb;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #16161e;
+    --fg: #e5e7eb;
+    --muted: #9ca3af;
+    --accent: #60a5fa;
+    --due: #f87171;
+    --border: #2d2d3a;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 13px;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.popup {
+  width: 320px;
+  padding: 12px;
+}
+
+.popup header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.popup h1 {
+  font-size: 15px;
+  margin: 0;
+}
+
+.popup .site {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.popup .empty {
+  color: var(--muted);
+  margin: 8px 0;
+}
+
+.popup ul.due {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.popup ul.due li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.popup ul.due li:last-child {
+  border-bottom: none;
+}
+
+.popup ul.due li.due-now .countdown {
+  color: var(--due);
+  font-weight: 600;
+}
+
+.popup .name {
+  font-weight: 600;
+}
+
+.popup .countdown {
+  text-align: right;
+}
+
+.popup .price {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.popup button {
+  width: 100%;
+  padding: 8px;
+  border: none;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.popup button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.popup .message {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}

@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "RenewLedger",
+  "version": "0.1.0",
+  "description": "Local-first subscription ledger: see what is due on the site you are on and capture the billing page in one click.",
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "RenewLedger — subscriptions due on this site"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "permissions": ["tabs"],
+  "host_permissions": ["<all_urls>"]
+}

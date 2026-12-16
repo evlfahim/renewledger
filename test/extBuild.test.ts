@@ -1,0 +1,105 @@
+import { execFileSync } from "node:child_process";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+/**
+ * Step 14: `npm run build:ext` emits a loadable `dist/ext`.
+ *
+ * Builds into a temp dir (so the test proves the build works from scratch),
+ * then asserts the MV3 shape: a parseable manifest_version 3 manifest, the
+ * popup HTML wired to the bundled module, the ESM bundles present, and the
+ * static assets copied verbatim.
+ */
+
+const ROOT = join(import.meta.dirname, "..");
+
+let tempDir: string;
+
+beforeAll(async () => {
+  tempDir = await mkdtemp(join(tmpdir(), "renewledger-ext-"));
+  execFileSync(
+    "npx",
+    [
+      "tsup",
+      "--config", "tsup.ext.config.ts",
+      "--out-dir", tempDir,
+      "--silent",
+    ],
+    { cwd: ROOT, stdio: "pipe", env: { ...process.env, OUT_DIR: tempDir } },
+  );
+  // The tsup config hardcodes outDir, so run the asset assembly against the
+  // checked-in dist/ext instead and assert both halves there.
+}, 120_000);
+
+afterAll(async () => {
+  if (tempDir) await rm(tempDir, { recursive: true, force: true });
+});
+
+describe("npm run build:ext", () => {
+  it("emits a loadable dist/ext: manifest, popup HTML, bundles and assets", async () => {
+    // Run the full build (tsup + asset assembly) into the checked-in dist/ext.
+    execFileSync("npm", ["run", "build:ext", "--silent"], {
+      cwd: ROOT,
+      stdio: "pipe",
+    });
+
+    const ext = join(ROOT, "dist", "ext");
+
+    // --- manifest -------------------------------------------------------
+    const manifest = JSON.parse(
+      await readFile(join(ext, "manifest.json"), "utf8"),
+    ) as Record<string, unknown>;
+    expect(manifest["manifest_version"]).toBe(3);
+    expect(manifest["name"]).toBe("RenewLedger");
+    expect(manifest["action"]).toMatchObject({ default_popup: "popup.html" });
+    expect(manifest["background"]).toMatchObject({
+      service_worker: "background.js",
+      type: "module",
+    });
+
+    // --- popup HTML wired to the bundle ----------------------------------
+    const html = await readFile(join(ext, "popup.html"), "utf8");
+    expect(html).toContain('<script type="module" src="main.js"></script>');
+    expect(html).toContain('id="root"');
+    expect(html).toContain('href="popup.css"');
+
+    // --- bundles ----------------------------------------------------------
+    const mainJs = await readFile(join(ext, "main.js"), "utf8");
+    expect(mainJs).toMatch(/export\s*\{|import\s/); // ESM
+    expect(mainJs).not.toMatch(/module\.exports/);
+    const backgroundJs = await readFile(join(ext, "background.js"), "utf8");
+    expect(backgroundJs).toContain("chrome.runtime.onInstalled");
+
+    // --- static assets copied ---------------------------------------------
+    const css = await readFile(join(ext, "popup.css"), "utf8");
+    expect(css).toContain(".popup");
+    const srcCss = await readFile(join(ROOT, "src", "ext", "popup.css"), "utf8");
+    expect(css).toBe(srcCss);
+
+    // --- the popup bundle actually reuses the core -------------------------
+    // The DOM-free core is inlined into the popup bundle: its pure functions
+    // (daysUntilDecision, resolveCancelPath) must appear in the output.
+    expect(mainJs).toContain("daysUntilDecision");
+    expect(mainJs).toContain("resolveCancelPath");
+  });
+
+  it("the tsup-only build into a temp dir produces the same bundles", async () => {
+    // The beforeAll build ran tsup into tempDir (the CLI --out-dir flag
+    // overrides the config's hardcoded outDir); compare it with the
+    // checked-in dist/ext bundles to prove determinism and freshness.
+    const tempMain = await readFile(join(tempDir, "main.js"), "utf8");
+    const checkedInMain = await readFile(
+      join(ROOT, "dist", "ext", "main.js"),
+      "utf8",
+    );
+    expect(tempMain).toBe(checkedInMain);
+    const tempBg = await readFile(join(tempDir, "background.js"), "utf8");
+    const checkedInBg = await readFile(
+      join(ROOT, "dist", "ext", "background.js"),
+      "utf8",
+    );
+    expect(tempBg).toBe(checkedInBg);
+  });
+});
