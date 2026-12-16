@@ -50,5 +50,5 @@ Ship `@renewledger/core` as a DOM-free ESM package containing the schema, date/m
 - [x] 15. Wire the popup view model to the core: load subscriptions from Dexie, filter by current site domain and N-day threshold, render the list in the popup HTML/JS; verify `npm run build:ext` emits a loadable `dist/ext` with `manifest.json`, popup assets, and background script
 - [x] 16. Add the 'capture this billing page' action in the popup: a button that sends the current tab URL to the background service worker, which stores it as a pending capture draft; verify the action works end-to-end by loading `dist/ext` in Chrome and clicking the button
 - [x] 17. Add a step-14 entry to `SENTRY-LOG.md`, run `npm run verify` (full suite + typecheck + lint + builds) green, and commit the finished step
-- [ ] 18. Harden: full suite, typecheck and lint green, remove scratch files, add a seed-demo-data command, and make `npm run verify` run everything
+- [x] 18. Harden: full suite, typecheck and lint green, remove scratch files, add a seed-demo-data command, and make `npm run verify` run everything
 - [ ] 19. Write the README: how to run, the data model, a capture-and-cancel walkthrough, and how to reuse `@renewledger/core` as a plugin (extension, CLI or editor plugin) via the store/clock/mail adapters
