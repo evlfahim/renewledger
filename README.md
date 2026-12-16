@@ -79,3 +79,23 @@ UTC calendar dates, an injected `Clock`:
 - `RateTable` + `convert` / `toBase` / `fromBase` — multi-currency
   normalization from a local, overridable rate table.
 
+## Inbox capture parser
+
+`src/core/capture.ts` turns a pasted signup/trial confirmation email (plain
+text or raw `.eml`) into a `CaptureDraft` without any AI call:
+
+- `parseEml(raw)` — splits headers from body and decodes the body, handling
+  quoted-printable, base64 and `multipart/alternative` (picks the plain-text
+  part).
+- `parseDateText(text, now?)` — recognizes ISO dates, numeric dates
+  (`12/03/2026`, `2026-03-12`), textual dates (`March 12, 2026`, `12 Mar 2026`)
+  and relative phrases (`in 14 days`, `tomorrow`) against an injected clock.
+- `parseCapture(raw, options?)` — rule-based extraction of merchant, amount,
+  currency, billing cycle, trial end and renewal date. Every field comes back
+  as a `CapturedField` with a confidence score, the source slice it was found
+  in, and the draft lists `missing` fields so the UI can highlight what needs
+  manual entry.
+- Fixtures live in `test/fixtures/` (Netflix confirmation, Acme trial `.eml`,
+  GitHub receipt, Spotify annual, weekly base64 `.eml`) and are asserted in
+  `test/capture.test.ts`.
+
