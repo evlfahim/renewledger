@@ -39,7 +39,7 @@ Ship `@renewledger/core` as a DOM-free ESM package containing the schema, date/m
 - [x] 4. Implement the lifecycle state machine (trialing → active → expiring → cancelled-at-period-end → cancelled/paused) and `daysUntilDecision` — test every transition including leap-month and annual edges
 - [x] 5. Build the inbox capture parser: rule-based extraction of merchant, amount, currency, trial end and renewal date from pasted confirmation text or .eml — test against 5 checked-in fixtures
 - [x] 6. Model the cancellation path: ordered steps, deep link, method (self-serve/email/chat/phone/app-store), prorated flag, keep-benefit-until flag — test that every subscription resolves to at least one actionable path
-- [ ] 7. Write the cancel-action generator: prefilled mailto:, copyable nudge text and an .ics reminder file — assert exact deterministic output in tests
+- [x] 7. Write the cancel-action generator: prefilled mailto:, copyable nudge text and an .ics reminder file — assert exact deterministic output in tests
 - [ ] 8. Add persistence: a Dexie/IndexedDB adapter plus a Node JSON-file adapter behind one `LedgerStore` interface, with versioned migration — test both with fake-indexeddb and a temp dir
 - [ ] 9. Enforce the core/UI boundary: core imports no DOM or browser globals; add an eslint rule and a test that bundles `src/core` with tsup and asserts the ESM output — `npm run verify`
 - [ ] 10. Build the ledger UI: list sorted by next decision, live countdowns, a 'needs a decision' banner, a monthly/yearly burn strip, and a detail pane showing the cancel path
